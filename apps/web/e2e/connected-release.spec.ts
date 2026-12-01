@@ -300,6 +300,7 @@ test('tender intelligence selects latest report, filters mill and exports approv
  await page.getByLabel(/Price at or below/).fill('5300');
  await expect(page.getByText(/1 price matches/)).toBeVisible();
  const download=page.waitForEvent('download');await page.getByRole('button',{name:'Export CSV'}).click();expect((await download).suggestedFilename()).toBe('krishigo-sugar-tenders.csv');
+ await page.getByLabel('Grade',{exact:true}).selectOption('M-30');
  await page.getByLabel('Include archived reports').check();
  await expect(page.getByRole('img',{name:'Daily minimum quoted sugar price history'})).toBeVisible();
  await page.getByLabel('Observation date').fill(older);
