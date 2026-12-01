@@ -23,6 +23,7 @@ const Personal = lazy(() => import('./PersonalWorkspace'));
 const Account = lazy(() => import('./AccountWorkspace'));
 const Farm = lazy(() => import('./FarmWorkspace'));
 const Domain = lazy(() => import('./ConnectedDomainPanel'));
+const Community = lazy(() => import('./CommunityWorkspace'));
 const Mandi = lazy(() => import('./LiveMandiExplorer'));
 const Inputs = lazy(() => import('./ConnectedAgriInputs'));
 const Operations = lazy(() => import('./JsonOperations'));
@@ -125,7 +126,7 @@ export default function ConnectedJsonApp(){
     {route==='admin-centre'&&<AdminCentre/>}
     {route==='admin'&&(identity?.role==='admin'?<Controls/>:<section className="surface-card kg-service-empty"><h1>Administration</h1><p>Administrator access is required.</p><a className="btn btn-primary" href={href('account')}>Sign in</a></section>)}
     {mod&&<section key={mod.key}>{identity?.role==='admin'&&<p className="kg-connected-depth">{depth(mod.id)}</p>}
-      {mod.id===1?<PublishedMandi/>:mod.id===2||mod.id===3?<Trade/>:mod.id===6?<Weather/>:mod.id===18?<Assistant/>:mod.id===20?<History/>:mod.id===14||mod.id===25?<Civic kind={mod.id===14?'fpo':'recognition'}/>:boards.includes(mod.id)?<Board id={mod.id}/>:mod.id in contentKinds?<Content kind={contentKinds[mod.id as keyof typeof contentKinds]}/>:mod.id===11?<Inputs/>:domain?<Domain domain={domain}/>:<section role="alert"><h1>{mod.name}</h1><p>This route is unavailable. No fallback data is presented.</p></section>}
+      {mod.id===4?<Community/>:mod.id===1?<PublishedMandi/>:mod.id===2||mod.id===3?<Trade/>:mod.id===6?<Weather/>:mod.id===18?<Assistant/>:mod.id===20?<History/>:mod.id===14||mod.id===25?<Civic kind={mod.id===14?'fpo':'recognition'}/>:boards.includes(mod.id)?<Board id={mod.id}/>:mod.id in contentKinds?<Content kind={contentKinds[mod.id as keyof typeof contentKinds]}/>:mod.id===11?<Inputs/>:domain?<Domain domain={domain}/>:<section role="alert"><h1>{mod.name}</h1><p>This route is unavailable. No fallback data is presented.</p></section>}
     </section>}
     </Suspense></RouteBoundary>
    </main>

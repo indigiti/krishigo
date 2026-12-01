@@ -72,6 +72,11 @@ if ($path === '/api/v1/mandi/daily' && kg_env('KRISHIGO_API_MODE') !== 'producti
     \KrishiGo\Json\LiveMandi::dispatch($method, $_GET);
 }
 
+if (str_starts_with($path,'/api/v1/community-discussions')) {
+    require_once dirname(__DIR__).'/src/Json/Community.php';
+    \KrishiGo\Json\Community::dispatch($method,$path);
+}
+
 // Reviewed knowledge retrieval and optional source-grounded model responses.
 if (str_starts_with($path,'/api/v1/knowledge-assistant/')) {
     require_once dirname(__DIR__).'/src/Json/KnowledgeAssistant.php';
