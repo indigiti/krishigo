@@ -1,6 +1,8 @@
 """Exercise the *packaged* public PHP entrypoint with private PHP payload via localhost."""
 import http.cookiejar
 import base64
+import datetime
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -26,6 +28,7 @@ class PilotHTTP(unittest.TestCase):
   package(cls.folder)
   cls.storage=cls.folder/'private'/'runtime'
   cls.storage.mkdir()
+  cls.market=cls.folder/'private'/'markets';cls.market.mkdir();(cls.market/'history').mkdir()
   cls.media=cls.folder/'private'/'media';cls.media.mkdir(mode=0o700)
   cls.accounts=cls.folder/'private'/'accounts.json'
   cls.roster={'schema':1,'accounts':[
@@ -48,6 +51,9 @@ class PilotHTTP(unittest.TestCase):
    KRISHIGO_JSON_EDITORIAL='enabled',
    KRISHIGO_JSON_MEDIA='enabled',
    KRISHIGO_WEATHER_ENABLED='disabled',
+   KRISHIGO_MARKET_IMPORT='enabled',
+   KRISHIGO_MARKET_DATA_DIR=str(cls.market),
+   KRISHIGO_PUBLIC_ROOT=str(cls.folder/'public'),
    KRISHIGO_JSON_BOARDS='enabled',
    KRISHIGO_MEDIA_DIR=str(cls.media),
    KRISHIGO_STAGE_ACCOUNTS_FILE=str(cls.accounts),
@@ -250,4 +256,20 @@ class PilotHTTP(unittest.TestCase):
   farmer=self.sign_in('pilot-farmer')
   code,_=self.request('POST',path,{'action':'withdraw','revision':3},farmer,'recognition-test-withdraw');self.assertEqual(code,200)
   code,rows=self.request('GET','/recognition');self.assertEqual(code,200);self.assertEqual(rows['total'],0)
+ def test_crop_history_uses_observations_only(self):
+  today=datetime.date.today();yesterday=today-datetime.timedelta(days=1)
+  base={'source':'CI source','market_id':'pune','feed':'pune','market':'Pune','commodity':'Test Onion','commodity_mr':'','variety':'Red','grade':'A','unit':'quintal','currency':'INR','price_type':'average'}
+  def snap(rows,stamp):
+   h=hashlib.sha256(json.dumps(rows).encode()).hexdigest()
+   return {'schema':1,'partition':'pune','imported_at':stamp,'sha256':h,'records':rows}
+  current=snap([dict(base,report_date=str(today),price=20,min=15,max=25)],str(today)+'T12:00:00Z')
+  previous=snap([dict(base,report_date=str(yesterday),price=18,min=10,max=25),dict(base,variety='White',report_date=str(yesterday),price=99,min=90,max=100)],str(yesterday)+'T12:00:00Z')
+  (self.market/'pune.json').write_text(json.dumps(current))
+  (self.market/'history'/('pune-'+previous['sha256']+'.json')).write_text(json.dumps(previous))
+  self.sign_in('pilot-farmer')
+  code,rows=self.request('GET','/crop-history/series?partition=pune&q=Onion');self.assertEqual(code,200);self.assertEqual(rows['total'],1)
+  series=rows['items'][0]['id']
+  code,history=self.request('GET','/crop-history/rates?partition=pune&days=7&series='+series);self.assertEqual(code,200)
+  self.assertEqual([p['price'] for p in history['items']],[18,20])
+  self.assertFalse(history['live_quote'])
 if __name__=='__main__':unittest.main()

@@ -40,6 +40,12 @@ if ($path === '/api/v1/mandi/daily' && kg_env('KRISHIGO_API_MODE') !== 'producti
     \KrishiGo\Json\LiveMandi::dispatch($method, $_GET);
 }
 
+// Historical physical market observations from authorized imported reports.
+if (str_starts_with($path,'/api/v1/crop-history/')) {
+    require_once dirname(__DIR__).'/src/Json/CropHistory.php';
+    \KrishiGo\Json\CropHistory::dispatch($method,$path);
+}
+
 // Persistent FPO membership and consent-based recognition.
 if (preg_match('~^/api/v1/(fpo|recognition)(/|$)~D',$path)) {
     require_once dirname(__DIR__).'/src/Json/CivicWorkflows.php';
