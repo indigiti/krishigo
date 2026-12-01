@@ -62,7 +62,7 @@ def udiff(rows,mapping,exchange):
     return out
 
 def normalize(rows,exchange,day):
-    if exchange not in EX or date(day)>dt.datetime.now(core.TZ).date():raise ValueError("invalid partition")
+    if exchange not in EX or date(day)>dt.datetime.now(core.TZ).date().isoformat():raise ValueError("invalid partition")
     if not rows or len(rows)>25000:raise ValueError("empty or oversized futures dataset")
     result={}
     for r in rows:
