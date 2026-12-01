@@ -94,7 +94,7 @@ if ($kgRoot !== false && $kgPublic !== false && $kgRoot !== $kgPublic &&
     $kgSafeFile = static function(string $p,int $max):bool {
         return is_file($p) && !is_link($p) && realpath($p)===$p && (fileperms($p)&0077)===0 && filesize($p)<=$max;
     };
-    if ($kgSafeDir($kgState) && $kgSafeDir($kgState.'/json') && $kgSafeFile($kgMarker,4096) && $kgSafeFile($kgAccounts,262144)) {
+    if (function_exists('putenv') && $kgSafeDir($kgState) && $kgSafeDir($kgState.'/json') && $kgSafeFile($kgMarker,4096) && $kgSafeFile($kgAccounts,262144)) {
         try {
             $kgActivation = json_decode((string)file_get_contents($kgMarker),true,8,JSON_THROW_ON_ERROR);
             if ($kgActivation === ['schema'=>1,'active'=>true]) {
