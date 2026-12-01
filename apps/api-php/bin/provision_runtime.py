@@ -52,6 +52,8 @@ def provision(root,public,username,password):
     private_dir(state)
     (state/"json").mkdir(mode=0o700)
     private_dir(state/"json")
+    (state/"markets").mkdir(mode=0o700)
+    private_dir(state/"markets")
     write_new(state/"accounts.json",{"schema":1,"accounts":[{"username":username,"guid":str(uuid.uuid4()),"password_hash":hashed,"role":"admin","active":True}]})
     # Marker last. If interrupted, no partially provisioned runtime is activated.
     write_new(state/"activation.json",{"schema":1,"active":True})

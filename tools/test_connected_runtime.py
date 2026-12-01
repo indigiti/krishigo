@@ -51,6 +51,8 @@ class ConnectedRuntime(unittest.TestCase):
      with self.assertRaises(ValueError):module.provision(private,public,'other-admin',password)
     code,csrf=request('/auth/csrf');self.assertEqual(code,200)
     self.assertEqual(request('/admin/service-readiness')[0],401)
+    code,report=request('/public-markets/latest');self.assertEqual(code,200);self.assertEqual(report['data']['records'],[])
+    self.assertEqual(request('/public-markets/mandis/invalid/rates')[0],404)
     code,login=request('/auth/login',{'username':'ci-admin','password':password},csrf['csrf_token']);self.assertEqual(code,200)
     code,health=request('/admin/service-readiness');self.assertEqual(code,200)
     self.assertTrue(next(x for x in health['services'] if x['name']=='Marketplace trade')['configured'])
