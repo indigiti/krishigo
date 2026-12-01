@@ -18,7 +18,7 @@ final class MarketSync {
   if(str_starts_with($key,'agmarknet-'))return in_array($key,array_map('trim',explode(',',\kg_env('KRISHIGO_SYNC_NATIONAL_MARKETS'))),true);
   if(!in_array($key,['sugar-wholesale','sugar-tenders'],true))return false;
   $suffix=$key==='sugar-wholesale'?'WHOLESALE':'TENDERS';$url=\kg_env('KRISHIGO_SUGAR_'.$suffix.'_URL');$p=parse_url($url);
-  return \kg_env('KRISHIGO_SUGAR_AUTOMATIC')==='enabled'&&trim(\kg_env('KRISHIGO_SUGAR_RIGHTS_REFERENCE'))!==''&&is_array($p)&&($p['scheme']??'')==='https'&&in_array($p['host']??'',['www.chinimandi.com','chinimandi.com'],true)&&in_array($p['port']??443,[443],true)&&!isset($p['user'],$p['pass'],$p['fragment'])&&!empty($p['path']);
+  return \kg_env('KRISHIGO_SUGAR_AUTOMATIC')==='enabled'&&trim(\kg_env('KRISHIGO_SUGAR_RIGHTS_REFERENCE'))!==''&&is_array($p)&&($p['scheme']??'')==='https'&&in_array($p['host']??'',['www.chinimandi.com','chinimandi.com'],true)&&in_array($p['port']??443,[443],true)&&!isset($p['user'])&&!isset($p['pass'])&&!isset($p['fragment'])&&!empty($p['path']);
  }
  public static function describe(string $dir,string $key,bool $hasSnapshot,bool $signal=true):array{
   $enabled=\kg_env('KRISHIGO_MARKET_SYNC')==='enabled'&&self::configured($key);
