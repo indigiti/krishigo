@@ -108,7 +108,7 @@ test('national report retains modal semantics and rejects invalid price range',a
  let invalid=false;
  await page.route('**/krushiworld/api/v1/mandis/'+id+'/rates?limit=2000',r=>r.fulfill({contentType:'application/json',body:JSON.stringify({ok:true,data:{count:1,records:[{market_id:id,market_name:'CI national market',name_en:'CI crop',date:'2025-01-01',min:100,max:200,average:invalid?300:150,unit:'quintal',price_type:'modal'}]}})}));
  await page.goto('/krishigo/mandi/india/');
- await page.getByLabel('Market',{exact:true}).selectOption(id);
+ await page.getByRole('region',{name:'Published mandi rates'}).getByRole('combobox',{name:'Market',exact:true}).selectOption(id);
  await expect(page.getByRole('columnheader',{name:'Modal'})).toBeVisible();
  await expect(page.getByRole('cell',{name:'₹150',exact:true})).toBeVisible();
  invalid=true;await page.getByRole('button',{name:'Refresh data'}).click();

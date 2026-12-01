@@ -24,7 +24,7 @@ export default function AccountWorkspace({admin=false,onPreview,onIdentityChange
  });}
  function save(e:FormEvent){e.preventDefault();if(!profile)return;void task(async()=>{setProfile((await api.saveProfile({display_name:profile.display_name,district:profile.district,language:profile.language})).profile);setNotice('Profile saved.');});}
  return <section className="surface-card workspace-form kg-account-card"><h1>{admin?'User management':'My account'}</h1><p>Sign in to manage your farm and account. New accounts require approval.</p>
- {error&&<p className="kg-form-alert" role="alert">{customerMessage(error)}</p>}{notice&&<p role="status">{notice}</p>}
+ {error&&<p className="kg-form-alert" role="alert">{customerMessage(error)}</p>}{notice&&<p role="status">{notice}</p>}{ready&&!available&&<button type="button" className="btn btn-soft" onClick={()=>window.location.reload()}>Try again</button>}
  {!ready?<p role="status">Checking account…</p>:!user?<form className="workspace-form" onSubmit={submit}>
  <h2>{register?'Create account':'Sign in'}</h2><fieldset disabled={!available||busy} className="kg-auth-fields">
  <label>Username<input required maxLength={79} autoComplete="username" value={form.username} onChange={e=>setForm({...form,username:e.target.value})}/></label>
