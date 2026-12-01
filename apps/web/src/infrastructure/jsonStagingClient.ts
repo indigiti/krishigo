@@ -28,6 +28,8 @@ export class JsonStagingClient {
   if(!response.ok)throw new Error(typeof data.error==='string'?data.error:'HTTP '+response.status);
   return data as T;
  }
+ async marketRates(partition:string,offset=0){return this.call<{status:string;count:number;imported_at?:string;items:Array<{commodity:string;market:string;price:number;min:number;max:number;unit:string;price_type:string;report_date:string;stale:boolean;source:string;grade?:string;tax_basis?:string;tender_id?:string;payment_date?:string;lifting_date?:string}>}>('GET','/staging/market-data/rates?'+new URLSearchParams({partition,offset:String(offset)}));}
+ async marketStatus(partition:string){return this.call<{sources:Record<string,{status:string;attempted_at:string|null;count:number|null}>}>('GET','/staging/market-data/status?'+new URLSearchParams({partition}));}
  async initialize(){const a=await this.call<{csrf_token:string}>('GET','/auth/csrf');this.csrf=a.csrf_token;}
  async identity(){return this.call<{identity:DemoIdentity}>('GET','/auth/me');}
  async login(username:string,password:string){

@@ -1,0 +1,262 @@
+#!/usr/bin/env python3
+"""Private server CLI; adapted from KrushiWorld refresh.py/national.py at 987590861d6c63858936e0d361f8cd2f7fea12cf.
+Use published upstream snapshots, not duplicate crawlers. No SQL or third-party packages.
+"""
+import argparse
+import base64
+import csv
+import datetime as dt
+import fcntl
+import hashlib
+import io
+import json
+import math
+import os
+from pathlib import Path
+import re
+import tempfile
+import urllib.request
+from zoneinfo import ZoneInfo
+
+MAX = 16 * 1024 * 1024
+ORIGIN = "https://stage.digiti.in/krushiworld"
+TZ = ZoneInfo("Asia/Kolkata")
+MARKET = re.compile(r"agmarknet-[a-z0-9-]{1,100}\Z")
+REGISTRY = {
+    "pune": {"label": "Pune APMC via KrushiWorld", "mode": "api", "interval": 300},
+    "national": {"label": "AGMARKNET via KrushiWorld", "mode": "api", "interval": 21600},
+    "sugar-wholesale": {"label": "ChiniMandi wholesale", "mode": "manual-approved", "interval": None},
+    "sugar-tenders": {"label": "ChiniMandi tenders", "mode": "manual-approved", "interval": None},
+}
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+def partition(source, market=None):
+    if source == "national":
+        if not isinstance(market, str) or not MARKET.fullmatch(market):
+            raise ValueError("invalid market")
+        return market
+    if source not in REGISTRY or market is not None:
+        raise ValueError("invalid source")
+    return source
+
+def fetch(source, market=None):
+    partition(source, market)
+    if source not in ("pune", "national"):
+        raise ValueError("automatic source disabled")
+    path = "/api/v1/latest" if source == "pune" else "/api/v1/mandis/" + market + "/rates?limit=2000"
+    headers = {"Accept":"application/json","User-Agent":"KrishiGo-DataSync/1.0"}
+    user, secret = os.getenv("KRISHIGO_KW_USER"), os.getenv("KRISHIGO_KW_PASSWORD")
+    if bool(user) != bool(secret):
+        raise ValueError("incomplete credentials")
+    if user:
+        headers["Authorization"] = "Basic " + base64.b64encode((user+":"+secret).encode()).decode()
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+    with opener.open(urllib.request.Request(ORIGIN+path,headers=headers), timeout=30) as r:
+        if r.status != 200 or r.headers.get_content_type() != "application/json":
+            raise ValueError("invalid response")
+        raw = r.read(MAX+1)
+    if len(raw)>MAX:
+        raise ValueError("oversize")
+    return json.loads(raw)
+
+def label(row, key, optional=False):
+    v = row.get(key)
+    if optional and (v is None or v==""):
+        return None
+    if not isinstance(v,str) or not v.strip() or len(v)>240 or any(ord(c)<32 for c in v):
+        raise ValueError("invalid "+key)
+    return v.strip()
+
+def number(value):
+    if isinstance(value,bool) or not isinstance(value,(int,float,str)):
+        raise ValueError("invalid number")
+    if isinstance(value,str) and not re.fullmatch(r"\d{1,12}(?:\.\d{1,6})?",value):
+        raise ValueError("invalid number")
+    v=float(value)
+    if not math.isfinite(v) or not 0<=v<=1e12:
+        raise ValueError("invalid number")
+    return v
+
+def normalize(payload, source, market=None, today=None):
+    partition(source,market)
+    today=today or dt.datetime.now(TZ).date()
+    if not isinstance(payload,dict) or payload.get("ok") is not True or not isinstance(payload.get("data"),dict):
+        raise ValueError("invalid envelope")
+    data=payload["data"]; raw=data.get("records")
+    if not isinstance(raw,list) or not 0<len(raw)<=25000:
+        raise ValueError("empty or oversized dataset")
+    if source=="national" and (len(raw)>=2000 or data.get("count")!=len(raw)):
+        raise ValueError("possibly truncated national dataset")
+    if source=="pune" and data.get("meta",{}).get("records")!=len(raw):
+        raise ValueError("incomplete Pune snapshot")
+    result={}
+    for r in raw:
+        if not isinstance(r,dict):
+            raise ValueError("invalid row")
+        sugar=source.startswith("sugar-")
+        date=label(r,"date")
+        day=dt.date.fromisoformat(date)
+        if day.isoformat()!=date or day>today:
+            raise ValueError("invalid date")
+        market_id=label(r,"market_id")
+        if not re.fullmatch(r"[a-z0-9-]{1,110}",market_id) or (source=="national" and market_id!=market):
+            raise ValueError("invalid market")
+        feed=label(r,"feed_slug",True) or market_id
+        commodity=label(r,"name_en",True) or label(r,"source_name",True) or label(r,"name_mr")
+        unit=label(r,"unit")
+        lo,hi,price=(number(r.get(k)) for k in ("min","max","average"))
+        if not lo<=price<=hi:
+            raise ValueError("invalid range")
+        if source=="national" and (r.get("price_type")!="modal" or unit!="quintal"):
+            raise ValueError("invalid modal semantics")
+        if sugar and (commodity.lower()!="sugar" or not label(r,"grade") or r.get("tax_basis") not in ("inclusive","exclusive") or r.get("price_type")!="quoted"):
+            raise ValueError("invalid sugar quote semantics")
+        item={"source":REGISTRY[source]["label"],"market_id":market_id,"feed":feed,
+              "market":label(r,"market_name",True) or label(r,"market_name_en"),
+              "commodity":commodity,"commodity_mr":label(r,"name_mr",True),
+              "variety":label(r,"variety",True),"grade":label(r,"grade",True),
+              "unit":unit,"currency":"INR","report_date":date,"min":lo,"max":hi,"price":price,
+              "price_type":"quoted" if sugar else ("modal" if source=="national" else "average"),
+              "tax_basis":r.get("tax_basis") if sugar else None,
+              "tender_id":label(r,"tender_id") if source=="sugar-tenders" else None,
+              "payment_date":label(r,"payment_date",True) if source=="sugar-tenders" else None,
+              "lifting_date":label(r,"lifting_date",True) if source=="sugar-tenders" else None,
+              "arrival":None}
+        for field in ("payment_date","lifting_date"):
+            if item[field] is not None and dt.date.fromisoformat(item[field]).isoformat()!=item[field]:
+                raise ValueError("invalid deadline")
+        key=json.dumps([market_id,feed,commodity,item["commodity_mr"],item["variety"],item["grade"],unit,date,item["tax_basis"],item["tender_id"]],ensure_ascii=False)
+        if key in result and result[key]!=item:
+            raise ValueError("conflicting duplicate")
+        result[key]=item
+    return [result[k] for k in sorted(result)]
+
+def atomic(path,doc):
+    raw=json.dumps(doc,ensure_ascii=False,allow_nan=False,sort_keys=True).encode()
+    if len(raw)>MAX:
+        raise ValueError("oversize snapshot")
+    fd,tmp=tempfile.mkstemp(prefix=".import-",dir=path.parent)
+    try:
+        with os.fdopen(fd,"wb") as f:
+            f.write(raw); f.flush(); os.fsync(f.fileno())
+        os.replace(tmp,path)
+        dfd=os.open(path.parent,os.O_RDONLY)
+        try: os.fsync(dfd)
+        finally: os.close(dfd)
+    finally:
+        if os.path.exists(tmp): os.unlink(tmp)
+
+def digest(rows):
+    return hashlib.sha256(json.dumps(rows,ensure_ascii=False,sort_keys=True).encode()).hexdigest()
+
+def read(path):
+    if path.is_symlink():
+        raise ValueError("unsafe file")
+    with path.open("rb") as f: raw=f.read(MAX+1)
+    if len(raw)>MAX: raise ValueError("oversize")
+    return json.loads(raw)
+
+def snapshot(path,key):
+    doc=read(path)
+    if doc.get("schema")!=1 or doc.get("partition")!=key or not isinstance(doc.get("records"),list) or not doc["records"] or digest(doc["records"])!=doc.get("sha256"):
+        raise ValueError("corrupt snapshot")
+    return doc
+
+def publish(root,key,rows,stamp):
+    target=root/(key+".json")
+    sha=digest(rows)
+    if target.exists():
+        old=snapshot(target,key)
+        def dates(items):
+            out={}
+            for row in items:
+                k=(row["market_id"],row["feed"])
+                out[k]=max(out.get(k,""),row["report_date"])
+            return out
+        current=dates(rows)
+        if any(current.get(k,"")<v for k,v in dates(old["records"]).items()):
+            raise ValueError("missing or older feed")
+        if len(old["records"])>=100 and len(rows)*4<=len(old["records"]):
+            raise ValueError("suspicious drop")
+        if old["sha256"]==sha:
+            return "unchanged"
+    doc={"schema":1,"partition":key,"sha256":sha,"imported_at":stamp,"records":rows}
+    history=root/"history"; history.mkdir(mode=0o700,exist_ok=True)
+    arc=history/(key+"-"+sha+".json")
+    if not arc.exists(): atomic(arc,doc)
+    else: snapshot(arc,key)
+    atomic(target,doc)
+    return "imported"
+
+def manual(path,source):
+    if not source.startswith("sugar-"):
+        raise ValueError("manual input limited to approved sugar sources")
+    with path.open("rb") as f: raw=f.read(MAX+1)
+    if len(raw)>MAX: raise ValueError("oversize file")
+    if path.suffix.lower()==".csv":
+        rows=list(csv.DictReader(io.StringIO(raw.decode("utf-8-sig"))))
+        return {"ok":True,"data":{"records":rows}}
+    if path.suffix.lower()==".json": return json.loads(raw)
+    raise ValueError("unsupported file type")
+
+def root_path():
+    root=Path(os.environ["KRISHIGO_MARKET_DATA_DIR"]).resolve(strict=True)
+    public=Path(os.environ["KRISHIGO_PUBLIC_ROOT"]).resolve(strict=True)
+    if not root.is_dir() or not public.is_dir() or root==public or public in root.parents or root in public.parents:
+        raise ValueError("private store required")
+    return root
+
+def stamp(): return dt.datetime.now(dt.timezone.utc).isoformat()
+
+def run(root,source,market=None,file=None,approve=False,scheduled=False):
+    key=partition(source,market)
+    status=root/(key+".status.json")
+    with (root/(key+".lock")).open("a") as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        if scheduled and status.exists():
+            prev=read(status)
+            elapsed=(dt.datetime.now(dt.timezone.utc)-dt.datetime.fromisoformat(prev["attempted_at"])).total_seconds()
+            interval=REGISTRY[source]["interval"] or 3600
+            if elapsed<(3600 if prev["status"]=="failed" else interval):
+                return {"status":"not_due"}
+        try:
+            if file is None:
+                rows=normalize(fetch(source,market),source,market)
+            else:
+                rows=normalize(manual(file,source),source,market)
+                if not approve:
+                    return {"status":"preview","count":len(rows),"sha256":digest(rows),"sample":rows[:5]}
+                # Operator approval is explicit and pinned to the preview hash.
+                if approve!=digest(rows):
+                    raise ValueError("approval digest mismatch")
+            state=publish(root,key,rows,stamp())
+            info={"status":state,"attempted_at":stamp(),"count":len(rows)}
+            atomic(status,info)
+            return info
+        except Exception as exc:
+            # No raw upstream payload or secret-bearing URLs in logs.
+            atomic(status,{"status":"failed","attempted_at":stamp(),"type":type(exc).__name__})
+            raise
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--source",choices=list(REGISTRY),required=True)
+    p.add_argument("--market")
+    p.add_argument("--file",type=Path)
+    p.add_argument("--approve",help="SHA256 from reviewed manual preview")
+    p.add_argument("--scheduled",action="store_true")
+    a=p.parse_args()
+    try:
+        if os.getenv("KRISHIGO_MARKET_IMPORT")!="enabled": raise ValueError("disabled")
+        if (a.file is None and a.approve) or (a.file is not None and a.scheduled): raise ValueError("invalid mode")
+        os.umask(0o077)
+        print(json.dumps(run(root_path(),a.source,a.market,a.file,a.approve,a.scheduled),ensure_ascii=False))
+        return 0
+    except Exception as e:
+        print(json.dumps({"status":"failed","type":type(e).__name__}))
+        return 1
+
+if __name__=="__main__": raise SystemExit(main())

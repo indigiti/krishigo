@@ -27,6 +27,14 @@ if (kg_env('KRISHIGO_API_MODE') === 'production') {
     \KrishiGo\Production\Api::dispatch($method, $path);
 }
 
+
+// Opt-in read-only market data, independent of fictional staging drafts.
+if (str_starts_with($path, '/api/v1/staging/market-data/')) {
+    require_once dirname(__DIR__).'/src/Modules/Registry.php';
+    require_once dirname(__DIR__).'/src/Json/MarketData.php';
+    \KrishiGo\Json\MarketData::dispatch($method,$path);
+}
+
 // Private module 11 input intelligence: same-origin, staging-only, fail-closed.
 if (str_starts_with($path, '/api/v1/staging/inputs/')) {
     require_once dirname(__DIR__).'/src/Modules/Registry.php';
