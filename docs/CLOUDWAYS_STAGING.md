@@ -82,3 +82,7 @@ published or that the live host is healthy. Neither GitHub CI nor this code
 initiates a Cloudways deployment. Do not choose the legacy
 `krishigo-staging-static-zip` artifact inside DigiOps; it contains a nested ZIP
 and is intended for a manual static deployment process.
+
+## M41–M60 candidate packaging supersedes the M5 artifact description
+
+On the consolidated JSON product branch, `digiops-release` and `krishigo-connected-json-review` contain the same split connected payload. The old static package is explicitly named `krishigo-legacy-demo-review`. This changes artifact selection, not the running host. Deploy only an approved successful main-branch artifact, after configuring private runtime, JSON account roster, feature gates, and permitted provider access. Do not turn off staging access protection or expose private files. Host acceptance remains a separate step.

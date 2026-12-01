@@ -7,6 +7,7 @@ import {moduleName,navCopy,type NavigationLanguage} from './connectedNavigation'
 import {href,currentRoute,navigate,canonicalize} from './urlEngine';
 import RouteBoundary from './RouteBoundary';
 
+const AdminCentre = lazy(() => import('./AdminCentre'));
 const Board = lazy(() => import('./ServiceBoardWorkspace'));
 const Weather = lazy(() => import('./WeatherWorkspace'));
 const Media = lazy(() => import('./MediaWorkspace'));
@@ -52,7 +53,7 @@ export default function ConnectedJsonApp(){
    <p className="kg-connected-nav-label">{labels.other}</p>
    <nav>{registry.modules.filter(m=>!core.includes(m.id)).map(m=><a key={m.id} href={href(m.key)} aria-current={route===m.key?'page':undefined}>{name(m)}</a>)}</nav>
    <p className="kg-connected-nav-label">{labels.operations}</p>
-   <nav><a href={href('commodities')}>Commodity markets</a><a href={href('sugar')}>Sugar intelligence</a><a href={href('operations')}>{labels.records}</a><a href={href('admin')}>{labels.admin}</a><a href={href('account-admin')}>User management</a></nav>
+   <nav><a href={href('commodities')}>Commodity markets</a><a href={href('sugar')}>Sugar intelligence</a><a href={href('operations')}>{labels.records}</a><a href={href('admin-centre')}>Administration</a><a href={href('admin')}>{labels.admin}</a><a href={href('account-admin')}>User management</a></nav>
   </aside>
   {open&&<button className="kg-connected-backdrop" aria-label="Close navigation" onClick={()=>setOpen(false)}/>}
   <div className="kg-connected-main">
@@ -76,6 +77,7 @@ export default function ConnectedJsonApp(){
     {['commodities','commodity-mcx','commodity-ncdex','commodity-global'].includes(route)&&<Operations key={route} initialTab="commodities" initialExchange={route==='commodity-ncdex'?'ncdex':route==='commodity-global'?'cbot':'mcx'}/>}
     {['sugar','sugar-wholesale','sugar-tenders'].includes(route)&&<><nav aria-label="Sugar markets"><a href={href('sugar-wholesale')}>Wholesale prices</a> · <a href={href('sugar-tenders')}>Tender reports</a></nav><Operations key={route} initialTab="market" initialPartition={route==='sugar-tenders'?'sugar-tenders':'sugar-wholesale'}/></>}
     {route==='operations'&&<Operations/>}
+    {route==='admin-centre'&&<AdminCentre/>}
     {route==='admin'&&<Controls/>}
     {mod&&<section key={mod.key}><p className="kg-connected-depth">{depth(mod.id)}</p>
       {mod.id===1?<><nav aria-label="Mandi sources"><a href={href('mandi-pune')}>Pune APMC</a> · <a href={href('mandi-india')}>National mandi rates</a></nav><Mandi/></>:mod.id===2||mod.id===3?<Trade/>:mod.id===6?<Weather/>:boards.includes(mod.id)?<Board id={mod.id}/>:mod.id in contentKinds?<Content kind={contentKinds[mod.id as keyof typeof contentKinds]}/>:mod.id===11?<Inputs/>:domain?<Domain domain={domain}/>:<><h1>{mod.name}</h1><p>Private planning only. The operational service is not connected.</p><Drafts moduleId={mod.id}/></>}

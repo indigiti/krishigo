@@ -49,10 +49,10 @@ jobs:
           python3 tools/test_package_digiops.py
           python3 tools/package_staging.py --output krishigo-staging-static.zip
           python3 tools/package_digiops.py --output release
-      - name: Upload DigiOps release for public_html/krishigo/
+      - name: Upload legacy static demo for isolated review only
         uses: actions/upload-artifact@v4
         with:
-          name: digiops-release
+          name: krishigo-legacy-demo-review
           path: release/
           include-hidden-files: true
           if-no-files-found: error
@@ -92,7 +92,9 @@ jobs:
           VITE_MANDI_API_BASE_URL: /krishigo/api/v1/mandi/daily
       - name: Package dedicated connected JSON candidate
         working-directory: .
-        run: python3 tools/package_php_pilot.py --connected --output connected-json-review
+        run: |
+          python3 tools/package_php_pilot.py --connected --output connected-json-review
+          python3 tools/check_connected_payload.py connected-json-review
       - uses: actions/upload-artifact@v4
         with:
           name: krishigo-connected-json-review
@@ -100,6 +102,14 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 14
+      - name: Upload canonical connected DigiOps candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: digiops-release
+          path: connected-json-review/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
   browser:
     needs: web
     runs-on: ubuntu-latest

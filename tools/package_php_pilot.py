@@ -100,7 +100,8 @@ def package(destination: Path, connected: bool = False) -> dict:
     info = package_static(destination)
     public = destination / 'public'
     private = destination / 'private' / 'api-service'
-    for relative in BACKEND:
+    payload = tuple(p for p in BACKEND if not connected or p != 'fixtures/catalog.json')
+    for relative in payload:
         source = SRC / relative
         if not source.is_file() or source.is_symlink():
             raise ValueError('Missing or unsafe private source: ' + relative)
@@ -130,13 +131,13 @@ def package(destination: Path, connected: bool = False) -> dict:
         'database': 'none',
     })
     if connected:
-        meta.update({'version': 'm30-connected-json-candidate', 'dataMode': 'connected-json',
+        meta.update({'version': 'm41-m60-connected-json-candidate', 'dataMode': 'connected-json',
                      'providerVerification': 'required', 'operationalStatus': 'protected-pilot'})
         (public / 'STAGING_ONLY.txt').write_text(
             'Protected JSON candidate. No database, real commerce or diagnosis. '
             'Mandi provider requires separate authorized host configuration.\n', encoding='utf-8')
     (destination / 'RELEASE.json').write_text(json.dumps(meta, indent=2)+'\n')
-    return {'destination': str(destination), 'private_files': len(BACKEND),
+    return {'destination': str(destination), 'private_files': len(payload),
             'public_api_bootstrap': 'public/api/v1/index.php',
             'source_sha': os.getenv('GITHUB_SHA', 'local'),
             'static_files': info['publicFiles']}
