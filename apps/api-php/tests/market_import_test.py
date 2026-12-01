@@ -107,6 +107,18 @@ class ImportTests(unittest.TestCase):
             self.assertEqual(len(rows),2)
             self.assertEqual(next(r for r in rows if r["source"]=="eBuySugar tenders")["report_date"],"2026-01-01")
             self.assertEqual(next(r for r in rows if r["source"]=="ChiniMandi tenders")["report_date"],newer[0]["report_date"])
+    def test_market_doctor_repairs_only_owned_private_storage(self):
+        import market_doctor
+        with tempfile.TemporaryDirectory() as d:
+            base=Path(d).resolve();root=base/"private";public=base/"public"
+            root.mkdir();public.mkdir();store=root/"market-state";store.mkdir(mode=0o755)
+            with patch.dict(m.os.environ,{"KRISHIGO_MARKET_DATA_DIR":""}):
+                self.assertFalse(market_doctor.check(root,public)["storage_private"])
+                self.assertTrue(market_doctor.check(root,public,repair=True)["storage_private"])
+                self.assertEqual(store.stat().st_mode&0o777,0o700)
+            other=base/"other";other.mkdir()
+            with patch.dict(m.os.environ,{"KRISHIGO_MARKET_DATA_DIR":str(other)}):
+                with self.assertRaises(ValueError):market_doctor.check(root,public,repair=True)
     def test_fixed_sources(self):
         with self.assertRaises(ValueError):m.partition("national","../../x")
         with self.assertRaises(ValueError):m.fetch("sugar-wholesale")
