@@ -46,6 +46,16 @@ class ConnectedRuntime(unittest.TestCase):
     else:self.fail('PHP server unavailable')
     self.assertEqual(code,503)
     self.assertEqual(request('/ready')[0],503)
+    self.assertEqual(request('/public-weather/locations')[0],200)
+    self.assertEqual(request('/public-weather/forecast?location=invalid')[0],422)
+    self.assertEqual(request('/public-weather/forecast?location=pune',{})[0],405)
+    # Seed a controlled MET Norway model response in CI only; no external network.
+    from datetime import datetime,timezone,timedelta
+    now=datetime.now(timezone.utc);series=[{'time':(now+timedelta(hours=i)).strftime('%Y-%m-%dT%H:%M:%SZ'),'data':{'instant':{'details':{'air_temperature':20+i,'relative_humidity':60,'wind_speed':2}},'next_1_hours':{'summary':{'symbol_code':'cloudy'}}}} for i in range(8)]
+    cache=private/'weather-state';cache.mkdir(mode=0o700)
+    report=cache/'met-pune.json';report.write_text(json.dumps({'schema':1,'retrieved':int(now.timestamp()),'expires':int(now.timestamp())+1800,'raw':{'properties':{'meta':{'units':{'air_temperature':'celsius','relative_humidity':'%','wind_speed':'m/s'}},'timeseries':series}}}));report.chmod(0o600)
+    code,forecast=request('/public-weather/forecast?location=pune');self.assertEqual(code,200);self.assertEqual(forecast['source'],'MET Norway');self.assertEqual(forecast['current']['humidity'],60)
+    self.assertEqual(request('/auth/csrf')[0],503)
     code,market=request('/public-markets/latest');self.assertEqual(code,200);self.assertEqual(market['data']['records'],[])
     self.assertTrue((private/'market-state').is_dir())
     self.assertEqual((private/'market-state').stat().st_mode&0o777,0o700)

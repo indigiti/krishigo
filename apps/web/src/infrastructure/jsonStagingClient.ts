@@ -16,6 +16,7 @@ export type CivicKind='fpo'|'recognition';
 export type CivicRecord={guid:string;title:string;district:string;description:string;status:string;revision:number;is_owner:boolean;is_nominee?:boolean;my_membership?:string|null;member_count?:number;members?:Record<string,{status:string;updated_at:string}>;review_note?:string};
 export type BoardSchema={title:string;action:string;fields:Record<string,[string,'text'|'integer'|'date',number]>;can_post:boolean;can_review:boolean;can_request:boolean};
 export type BoardRecord={guid:string;status:string;fields:Record<string,string|number>;is_owner:boolean;direction?:'sent'|'received';created_at:string};
+export type CityWeather={location:string;location_id:string;source:string;source_url:string;license_url:string;retrieved_at:string;stale:boolean;days:WeatherDay[];current:{temperature:number;humidity:number|null;wind_kmh:number|null;valid_at:string;symbol:string|null};official_alerts_connected:false};
 export type WeatherDay={date:string;temperature_2m_max:number|null;temperature_2m_min:number|null;precipitation_sum:number|null;precipitation_probability_max:number|null;wind_speed_10m_max:number|null};
 export type PrivateMedia={guid:string;name:string;mime:string;bytes:number;sha256:string;created_at:string};
 export type ContentRecord={guid:string;status:string;created_at:string;fields:{title:string;summary:string;source_url:string;source_date:string;provider?:string;category?:string;authorization_reference?:string}};
@@ -63,6 +64,7 @@ export class JsonStagingClient {
  async boardList(id:number,kind:'listings'|'requests',scope='published',page=1){return this.call<{items:BoardRecord[];total?:number;page?:number;limit?:number}>('GET','/service-board/'+id+'/'+kind+'?'+new URLSearchParams({scope,page:String(page)}));}
  async boardCreate(id:number,kind:'listings'|'requests',body:Record<string,unknown>,key:string){return this.call('POST','/service-board/'+id+'/'+kind,body,key);}
  async boardAction(id:number,kind:'listings'|'requests',guid:string,action:string,body:Record<string,unknown>){return this.call('POST','/service-board/'+id+'/'+kind+'/'+guid+'/'+action,body);}
+ async cityWeather(location:string){return this.call<CityWeather>('GET','/public-weather/forecast?'+new URLSearchParams({location}));}
  async weatherLocations(){return this.call<{locations:Array<{id:string;name:string}>}>('GET','/weather/locations');}
  async weatherForecast(location:string){return this.call<{location:string;source:string;source_url:string;retrieved_at:string;stale:boolean;days:WeatherDay[];official_alerts_connected:false}>('GET','/weather/forecast?'+new URLSearchParams({location}));}
  async mediaList(){return this.call<{items:PrivateMedia[];used_bytes:number;quota_bytes:number;max_file_bytes:number}>('GET','/account/media');}

@@ -8,6 +8,7 @@ import type { DemoDomain } from '../infrastructure/jsonStagingClient';
 import './connectedJsonApp.css';
 import {moduleName,navCopy,type NavigationLanguage} from './connectedNavigation';
 import SourceDirectory from './SourceDirectory';
+import CityWeatherCard,{cityPreference} from './CityWeather';
 import {href,currentRoute,navigate,canonicalize,loginHref} from './urlEngine';
 import RouteBoundary from './RouteBoundary';
 
@@ -57,14 +58,14 @@ export default function ConnectedJsonApp(){
  const [retry,setRetry]=useState(0);
  const [market,setMarket]=useState<PublishedReport|null>(null);
  const [marketState,setMarketState]=useState<'checking'|'ready'|'unavailable'>('checking');
- const [weather,setWeather]=useState<Awaited<ReturnType<typeof api.weatherForecast>>|null>(null);
+ const city=cityPreference();
  function changePreview(value:boolean){setPreview(value);try{sessionStorage.setItem('kg-ui-preview',value?'1':'0');}catch{/* UI preference only */}}
  useEffect(()=>{try{localStorage.setItem('kg-product-theme',theme);}catch{/* preference only */}},[theme]);
  useEffect(()=>{let active=true;setConnection('checking');setIdentity(null);void api.initialize().then(()=>api.identity()).then(r=>{if(active){setIdentity(r.identity);setConnection('ready');if(r.identity){setPreview(false);try{sessionStorage.removeItem('kg-ui-preview');}catch{/* preference only */}}}}).catch(()=>{if(active){setIdentity(null);setConnection('unavailable');}});return()=>{active=false;};},[route,retry]);
  useEffect(()=>{if(route!=='home')return;const controller=new AbortController();let timer:ReturnType<typeof setTimeout>|undefined;let tries=0;setMarket(null);setMarketState('checking');
   async function read(){try{const r=await readPunePublished(controller.signal);if(controller.signal.aborted)return;setMarket(old=>r.count||!old?.count?r:old);setMarketState('ready');if(r.refreshDue&&tries++<8)timer=setTimeout(()=>void read(),20000);}catch{if(!controller.signal.aborted){setMarketState('unavailable');if(tries++<3)timer=setTimeout(()=>void read(),20000);}}}
   void read();return()=>{controller.abort();if(timer!==undefined)clearTimeout(timer);};},[route,retry]);
- useEffect(()=>{setWeather(null);if(route!=='home'||connection!=='ready'||!identity)return;let active=true;void api.weatherForecast('pune').then(r=>{if(active)setWeather(r);}).catch(()=>{});return()=>{active=false;};},[route,connection,identity]);
+
  const labels=navCopy[language];
  const name=(m:{id:number;name:string})=>moduleName(language,m.id,m.name);
  const visible=registry.modules.filter(m=>[m.name,name(m),m.key].some(s=>s.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())));
@@ -79,7 +80,7 @@ export default function ConnectedJsonApp(){
  const title=mod?name(mod):({home:'Overview',account:'My account',farm:labels.farm,'personal-search':'Search my records',notifications:'Review updates',media:'Private documents','farm-activity':'Farm activity',admin:labels.admin,'admin-centre':'Administration','account-admin':'User management',operations:'Data imports','mandi-pune':'Pune APMC','mandi-india':'National mandi rates',sugar:'Sugar intelligence','sugar-wholesale':'Wholesale sugar prices','sugar-tenders':'Sugar tender reports',commodities:'Commodity markets'} as Record<string,string>)[route]??labels.records;
  const link=(key:string,label:string,Icon:typeof Home)=><a key={key} href={href(key)} aria-current={route===key?'page':undefined}><Icon size={19} strokeWidth={1.8}/><span>{label}</span></a>;
  const moduleLink=(id:number)=>{const m=registry.modules.find(m=>m.id===id)!;return link(m.key,name(m),icons[id-1]);};
- const today=weather?.days[0];
+
  return <div className={'kg-connected app-shell theme-'+theme}>
   <aside id="kg-main-navigation" className={'kg-connected-nav'+(open?' is-open':'')} aria-label="Main navigation">
    <div className="kg-drawer-controls"><span>Navigation</span><button type="button" className="icon-button kg-drawer-close" aria-label="Close navigation" onClick={()=>setOpen(false)}><X size={22}/></button></div>
@@ -105,11 +106,11 @@ export default function ConnectedJsonApp(){
      <section className="hero-panel kg-product-hero"><div className="hero-noise"/><div className="hero-copy"><div className="hero-kicker"><span className="kicker-glow"/> GROW WITH CONFIDENCE</div><h2>Smarter farming.<br/><em>Better harvests.</em></h2><p>Your gateway to agricultural knowledge, market intelligence and a connected farming community.</p><div className="hero-buttons"><a href={href('mandi-prices')} className="btn btn-lime">Explore mandi prices <ArrowRight size={16}/></a><a href={href('ai-farming-assistant')} className="btn btn-ghostlight">Farming assistant</a></div></div><div className="hero-plant"><div className="halo halo-one"/><div className="halo halo-two"/><PlantArtwork/><div className="float-pill float-one"><span className="float-icon"><Sprout size={18}/></span><div><small>Farm workspace</small><strong>Plan your season</strong></div></div><div className="float-pill float-two"><span className="float-icon sun"><ChartNoAxesCombined size={18}/></span><div><small>Market reports</small><strong>Source-backed prices</strong></div></div></div></section>
      <div className="kg-overview-cards">
       <a className="surface-card kg-metric" href={href('mandi-pune')}><span className="kg-metric-icon"><ChartNoAxesCombined/></span><small>Pune APMC</small><strong>{marketState==='checking'?'Checking…':market?market.count.toLocaleString('en-IN'):'Unavailable'}</strong><p>{market?market.status==='awaiting_import'?'Awaiting source report':'Published market records':'Market source status'}</p><span className="kg-metric-link">View reports <ArrowRight size={15}/></span></a>
-      <a className="surface-card kg-metric" href={href('weather-alerts')}><span className="kg-metric-icon kg-warm"><CloudSun/></span><small>Pune weather</small><strong>{today?.temperature_2m_max!=null?today.temperature_2m_max+'°C':'Unavailable'}</strong><p>{weather?(weather.stale?'Cached forecast':'Model forecast'):'Local forecasts'}</p><span className="kg-metric-link">View forecast <ArrowRight size={15}/></span></a>
+      <a className="surface-card kg-metric" href={href('weather-alerts')}><span className="kg-metric-icon kg-warm"><CloudSun/></span><small>City weather</small><strong>{city==='pune'?'Pune':'Local'}</strong><p>City forecasts</p><span className="kg-metric-link">View forecast <ArrowRight size={15}/></span></a>
       <a className="surface-card kg-metric" href={href('farm')}><span className="kg-metric-icon kg-blue"><NotebookPen/></span><small>My farm</small><strong>{identity?'My fields':'Get started'}</strong><p>Fields, activities and expenses</p><span className="kg-metric-link">Manage fields <ArrowRight size={15}/></span></a>
      </div>
      <div className="kg-overview-split"><section className="surface-card kg-market-preview"><div className="kg-section-head"><div><h2>Market watch</h2><p>Latest available Pune APMC report</p></div><a href={href('mandi-pune')}>All rates <ArrowRight size={15}/></a></div>{market?.items.length?<div className="kg-market-rows">{market.items.slice(0,5).map((r,i)=><div key={i}><span><strong>{r.commodity}</strong><small>{r.market} · {r.report_date}{r.stale?' · stale':''}</small></span><strong>₹{r.price.toLocaleString('en-IN')}<small>/{r.unit}</small></strong></div>)}</div>:<div className="kg-empty"><ChartNoAxesCombined size={32}/><strong>{marketState==='checking'?'Loading source report':'No source report available'}</strong><p>{market?.refreshDue?'Source refresh is due. Check the published report screen.':'Prices will appear when the next report is available.'}</p></div>}</section>
-      <section className="kg-weather-preview"><CloudSun size={36}/><h2>Pune forecast</h2><strong>{today?.temperature_2m_max!=null?today.temperature_2m_max+'°C':'—'}</strong><p>{weather?('Source: '+weather.source+(weather.stale?' · cached':'')+' · '+weather.retrieved_at):'Weather forecast is currently unavailable.'}</p><a className="btn btn-ghostlight" href={href('weather-alerts')}>View weather <ArrowRight size={16}/></a></section></div>
+      <CityWeatherCard/></div>
      <div className="kg-section-head"><div><h2>Discover your tools</h2><p>Explore all 25 agricultural modules.</p></div><label className="kg-module-search"><Search size={17}/><input aria-label="Find a module" value={query} onChange={e=>setQuery(e.target.value)} placeholder={labels.search}/></label></div>
      <div className="kg-connected-grid">{visible.map(m=>{const Icon=icons[m.id-1];return <button key={m.id} onClick={()=>navigate(m.key)} className="surface-card kg-connected-tile"><span className="kg-tile-icon"><Icon size={23}/></span><strong>{name(m)}</strong><small>{depth(m.id)}</small><ArrowRight size={18}/></button>;})}</div>
      {visible.length===0&&<p role="status">No matching modules.</p>}
