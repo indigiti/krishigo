@@ -1,0 +1,66 @@
+"""Exercise the packaged connected entrypoint with no feature env variables."""
+import http.cookiejar
+import importlib.util
+import json
+import os
+from pathlib import Path
+import secrets
+import shutil
+import socket
+import subprocess
+import tempfile
+import time
+import unittest
+import urllib.error
+import urllib.request
+from unittest.mock import patch
+from package_php_pilot import package
+
+class ConnectedRuntime(unittest.TestCase):
+ def test_operator_provision_and_fail_closed(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp);bundle=root/'bundle';package(bundle,connected=True)
+   public=root/'public_html';public.mkdir()
+   shutil.move(str(bundle/'public'),str(public/'krishigo'))
+   private=root/'private_html'/'krishigo';private.parent.mkdir()
+   shutil.move(str(bundle/'private'),str(private))
+   env={k:v for k,v in os.environ.items() if not k.startswith('KRISHIGO_')}
+   env['KRISHIGO_ALLOW_HTTP_LOCAL']='1'
+   sock=socket.socket();sock.bind(('127.0.0.1',0));port=sock.getsockname()[1];sock.close()
+   front=public/'krishigo/api/v1/index.php'
+   server=subprocess.Popen(['php','-S',f'127.0.0.1:{port}','-t',str(public),str(front)],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+   client=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+   def request(path,body=None,token=None):
+    headers={'Accept':'application/json','Content-Type':'application/json'}
+    if token:headers['X-CSRF-Token']=token
+    req=urllib.request.Request(f'http://127.0.0.1:{port}/krishigo/api/v1'+path,headers=headers,data=None if body is None else json.dumps(body).encode())
+    try:
+     with client.open(req,timeout=5) as r:return r.status,json.load(r)
+    except urllib.error.HTTPError as e:
+     with e:return e.code,json.load(e)
+   try:
+    for _ in range(80):
+     try:code,_=request('/auth/csrf');break
+     except OSError:time.sleep(.05)
+    else:self.fail('PHP server unavailable')
+    self.assertEqual(code,503)
+    spec=importlib.util.spec_from_file_location('provision_runtime',private/'api-service/bin/provision_runtime.py');module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+    password='CI-'+secrets.token_hex(16)
+    with patch.dict(os.environ,env,clear=True):
+     self.assertTrue(module.provision(private,public,'ci-admin',password)['ok'])
+     with self.assertRaises(ValueError):module.provision(private,public,'other-admin',password)
+    code,csrf=request('/auth/csrf');self.assertEqual(code,200)
+    self.assertEqual(request('/admin/service-readiness')[0],401)
+    self.assertEqual(request('/auth/login',{'username':'ci-admin','password':password},csrf['csrf_token'])[0],200)
+    code,health=request('/admin/service-readiness');self.assertEqual(code,200)
+    self.assertTrue(next(x for x in health['services'] if x['name']=='Marketplace trade')['configured'])
+    self.assertTrue(next(x for x in health['services'] if x['name']=='Service listings')['configured'])
+    self.assertTrue(next(x for x in health['services'] if x['name']=='Knowledge retrieval')['configured'])
+    self.assertFalse(next(x for x in health['services'] if x['name']=='AI-generated answers')['configured'])
+    self.assertEqual(request('/admin/module-controls')[0],200)
+    marker=private/'host-state/activation.json';marker.chmod(0o644)
+    self.assertEqual(request('/auth/csrf')[0],503)
+   finally:
+    server.terminate();server.wait(timeout=5)
+
+if __name__=='__main__':unittest.main()

@@ -21,7 +21,7 @@ BACKEND = (
     'src/Json/Queue.php', 'src/Json/ModuleDrafts.php', 'src/Json/LiveMandi.php',
     'src/Json/InputContracts.php', 'src/Json/Inputs.php',
     'src/Json/MarketData.php', 'src/Json/MarketSync.php', 'bin/market_import.py', 'bin/market_sync.py',
-    'src/Json/CommodityData.php', 'bin/commodity_import.py', 'fixtures/commodity-exchanges.json',
+    'src/Json/CommodityData.php', 'bin/commodity_import.py', 'bin/provision_runtime.py', 'fixtures/commodity-exchanges.json',
     'fixtures/catalog.json', 'fixtures/module-registry.json',
     'fixtures/module-workflow-contracts.json', 'src/Json/Contracts.php',
 )
@@ -73,6 +73,51 @@ $query = parse_url($uri, PHP_URL_QUERY);
 $_SERVER['REQUEST_URI'] = '/api/v1' . $tail . (is_string($query) && $query !== '' ? '?' . $query : '');
 require $file;
 '''
+CONNECTED_BOOTSTRAP = r'''
+// Connected release only: fixed DigiOps sibling location, or an explicit trusted root.
+// A missing/invalid activation marker does not enable the runtime.
+$kgPublic = realpath((string)($_SERVER['DOCUMENT_ROOT'] ?? ''));
+$kgRootEnv = getenv('KRISHIGO_PRIVATE_APP_ROOT');
+$kgCandidate = is_string($kgRootEnv) && $kgRootEnv !== '' ? $kgRootEnv :
+    ($kgPublic !== false && basename($kgPublic) === 'public_html' ? dirname($kgPublic).'/private_html/krishigo' : '');
+$kgRoot = $kgCandidate !== '' ? realpath($kgCandidate) : false;
+if ($kgRoot !== false && $kgPublic !== false && $kgRoot !== $kgPublic &&
+    !str_starts_with($kgRoot, $kgPublic.DIRECTORY_SEPARATOR) &&
+    !str_starts_with($kgPublic, $kgRoot.DIRECTORY_SEPARATOR) &&
+    is_dir($kgRoot.'/api-service') && realpath($kgRoot.'/api-service') === $kgRoot.'/api-service') {
+    $kgState = $kgRoot.'/host-state';
+    $kgMarker = $kgState.'/activation.json';
+    $kgAccounts = $kgState.'/accounts.json';
+    $kgSafeDir = static function(string $p):bool {
+        return is_dir($p) && !is_link($p) && realpath($p)===$p && (fileperms($p)&0077)===0;
+    };
+    $kgSafeFile = static function(string $p,int $max):bool {
+        return is_file($p) && !is_link($p) && realpath($p)===$p && (fileperms($p)&0077)===0 && filesize($p)<=$max;
+    };
+    if ($kgSafeDir($kgState) && $kgSafeDir($kgState.'/json') && $kgSafeFile($kgMarker,4096) && $kgSafeFile($kgAccounts,262144)) {
+        try {
+            $kgActivation = json_decode((string)file_get_contents($kgMarker),true,8,JSON_THROW_ON_ERROR);
+            if ($kgActivation === ['schema'=>1,'active'=>true]) {
+                // Host env overrides these defaults, including explicit disabled values.
+                $kgDefaults = [
+                    'KRISHIGO_PRIVATE_APP_ROOT'=>$kgRoot,
+                    'KRISHIGO_PUBLIC_ROOT'=>$kgPublic,
+                    'KRISHIGO_API_MODE'=>'staging',
+                    'KRISHIGO_STAGE_AUTH'=>'enabled',
+                    'KRISHIGO_JSON_WORKFLOWS'=>'enabled',
+                    'KRISHIGO_STAGE_ACCOUNTS_FILE'=>$kgAccounts,
+                    'KRISHIGO_JSON_STORE_DIR'=>$kgState.'/json',
+                    'KRISHIGO_JSON_REGISTRATION'=>'enabled',
+                    'KRISHIGO_JSON_TRADE'=>'enabled',
+                    'KRISHIGO_JSON_EDITORIAL'=>'enabled',
+                    'KRISHIGO_JSON_BOARDS'=>'enabled',
+                ];
+                foreach ($kgDefaults as $kgKey=>$kgValue) if (getenv($kgKey)===false) putenv($kgKey.'='.$kgValue);
+            }
+        } catch (\Throwable $e) { /* fail closed; no configuration details sent to browser */ }
+    }
+}
+'''
 CHILD_RULES = '''Options -Indexes
 DirectoryIndex index.php
 <IfModule mod_rewrite.c>
@@ -110,7 +155,7 @@ def package(destination: Path, connected: bool = False) -> dict:
         shutil.copyfile(source, target)
     api = public / 'api' / 'v1'
     api.mkdir(parents=True, exist_ok=True)
-    entry = FRONT.replace('declare(strict_types=1);', "declare(strict_types=1);\ndefine('KG_CONNECTED_RELEASE', true);", 1) if connected else FRONT
+    entry = FRONT.replace('declare(strict_types=1);', "declare(strict_types=1);\ndefine('KG_CONNECTED_RELEASE', true);\n"+CONNECTED_BOOTSTRAP, 1) if connected else FRONT
     (api / 'index.php').write_text(entry, encoding='utf-8')
     (api / '.htaccess').write_text(CHILD_RULES, encoding='utf-8')
     apache = public / '.htaccess'
