@@ -46,7 +46,7 @@ final class MarketData {
                 if($date->format('Y-m-d')!==$item['report_date']||$date>$today)throw new \RuntimeException();
                 $item['report_age_days']=(int)$date->diff($today)->days;
                 $item['stale']=$item['report_age_days']>1;
-                $item=array_intersect_key($item,array_flip(['source','market_id','feed','market','commodity','commodity_mr','variety','grade','unit','currency','report_date','min','max','price','price_type','tax_basis','tender_id','payment_date','lifting_date','arrival','report_age_days','stale']));
+                $item=array_intersect_key($item,array_flip(['source','market_id','feed','market','commodity','commodity_mr','variety','grade','unit','currency','report_date','min','max','price','price_type','tax_basis','tender_id','payment_date','lifting_date','arrival','mill_code','state_zone','season','tender_number','rate_ex_gst','gst_amount','report_age_days','stale']));
             }
             unset($item);
             \kg_json(200,['status'=>'published_snapshot','demo'=>false,'live_quote'=>false,'imported_at'=>$doc['imported_at'],'count'=>count($doc['records']),'items'=>$items,'sync'=>$sync]);
