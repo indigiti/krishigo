@@ -56,7 +56,7 @@ final class WeatherApi {
  }
  public static function dispatch(string $method,string $path):never{
   if(\kg_env('KRISHIGO_API_MODE')!=='staging'||\kg_env('KRISHIGO_JSON_WORKFLOWS')!=='enabled'||\kg_env('KRISHIGO_WEATHER_ENABLED')!=='enabled')self::fail(503,'weather_not_enabled');
-  $user=\kg_require_roles(['farmer','buyer','fpo','editor','admin']);
+  $user=\kg_connected_release()?\kg_identity():\kg_require_roles(['farmer','buyer','fpo','editor','admin']);
   if($method!=='GET')self::fail(405,'method_not_allowed');
   try{
    $registry=new \KrishiGo\Modules\Registry(dirname(__DIR__,2).'/fixtures/module-registry.json',\kg_env('KRISHIGO_JSON_STORE_DIR'));
@@ -69,7 +69,7 @@ final class WeatherApi {
    if(!in_array($access,['noncommercial','commercial'],true)||($access==='commercial'&&$key===''))self::fail(503,'weather_access_not_configured');
    $dir=realpath(\kg_env('KRISHIGO_WEATHER_CACHE_DIR'));$web=realpath((string)($_SERVER['DOCUMENT_ROOT']??''));
    if($dir===false||$web===false||!is_dir($dir)||$dir===$web||str_starts_with($dir,$web.DIRECTORY_SEPARATOR)||str_starts_with($web,$dir.DIRECTORY_SEPARATOR))throw new \RuntimeException();
-   AccountApi::rate('weather',$user['name'],120,900);
+   AccountApi::rate('weather',$user['name']??'public-weather',120,900);
    $file=$dir.'/weather-'.$id.'.json';$lock=$dir.'/weather-'.$id.'.lock';
    if(is_link($file)||is_link($lock))throw new \RuntimeException();
    $cached=self::read($file);if($cached!==null&&time()-$cached['retrieved_at']<1800)self::reply($cached,self::LOCATIONS[$id],false);

@@ -1,21 +1,20 @@
 import {customerMessage} from '../infrastructure/customerMessages';
 import {useEffect,useState,type FormEvent} from 'react';
-import {jsonStagingClient as api,type CropSeries,type DemoIdentity} from '../infrastructure/jsonStagingClient';
-import {href} from './urlEngine';
+import {jsonStagingClient as api,type CropSeries} from '../infrastructure/jsonStagingClient';
 export default function CropHistoryWorkspace(){
- const [user,setUser]=useState<DemoIdentity>(null),[ready,setReady]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const [ready,setReady]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const [partition,setPartition]=useState('pune'),[q,setQ]=useState(''),[days,setDays]=useState('30'),[selected,setSelected]=useState<CropSeries|null>(null);
  const [series,setSeries]=useState<Awaited<ReturnType<typeof api.cropSeries>>|null>(null),[history,setHistory]=useState<Awaited<ReturnType<typeof api.cropHistory>>|null>(null);
  async function task(fn:()=>Promise<void>){setBusy(true);setError('');try{await fn();}catch(e){setError(e instanceof Error?e.message:'Price history unavailable');}finally{setBusy(false);}}
  async function search(page=1){setSelected(null);setHistory(null);setSeries(await api.cropSeries(partition,q,page));}
  async function read(r:CropSeries){setSelected(r);setHistory(null);setHistory(await api.cropHistory(partition,r.id,days));}
- useEffect(()=>{void task(async()=>{try{await api.initialize();setUser((await api.identity()).identity);}finally{setReady(true);}});},[]);
+ useEffect(()=>{void task(async()=>{try{await search();}finally{setReady(true);}});},[]);
  const points=history?.items??[],low=points.length?Math.min(...points.map(p=>p.min)):0,high=points.length?Math.max(...points.map(p=>p.max)):0;
  const span=Math.max(high-low,1),start=Date.parse(history?.from??''),end=Date.parse(history?.to??'');
  const x=(date:string)=>36+((Date.parse(date)-start)/Math.max(end-start,86400000))*304;
  const y=(price:number)=>12+(high-price)/span*120;
  return <section className="surface-card workspace-form"><h1>Crop price intelligence</h1><p>Compare actual imported physical-market reports for one crop, market, variety, grade and quotation unit. No synthetic backfill, predictions or interpolation over missing reports.</p>
- {error&&<p role="alert">{customerMessage(error)}</p>}{!ready?<p role="status">Checking account…</p>:!user?<p><a href={href('account')}>Sign in</a> to read available reports.</p>:<>
+ {error&&<p role="alert">{customerMessage(error)}</p>}{!ready?<p role="status">Loading reports…</p>:<>
  <form className="workspace-form" onSubmit={(e:FormEvent)=>{e.preventDefault();void task(()=>search());}}>
  <label>Imported market partition<input required maxLength={110} value={partition} onChange={e=>{setPartition(e.target.value);setSeries(null);setHistory(null);setSelected(null);}}/></label><p>Use pune or an existing authorized agmarknet market partition.</p>
  <label>Crop or market search<input maxLength={100} value={q} onChange={e=>setQ(e.target.value)}/></label><button disabled={busy} className="btn btn-primary">Find price series</button></form>
