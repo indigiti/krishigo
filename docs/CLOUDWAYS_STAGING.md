@@ -86,3 +86,13 @@ and is intended for a manual static deployment process.
 ## M41–M60 candidate packaging supersedes the M5 artifact description
 
 On the consolidated JSON product branch, `digiops-release` and `krishigo-connected-json-review` contain the same split connected payload. The old static package is explicitly named `krishigo-legacy-demo-review`. This changes artifact selection, not the running host. Deploy only an approved successful main-branch artifact, after configuring private runtime, JSON account roster, feature gates, and permitted provider access. Do not turn off staging access protection or expose private files. Host acceptance remains a separate step.
+
+## Connected runtime: one-time operator provisioning (PR candidate)
+DigiOps overlays private files but does not supply PHP-FPM environment variables. For a **fresh** deployment with PHP DOCUMENT_ROOT `/.../public_html` and sibling `private_html/krishigo`, use SSH as the application runtime user, after the split connected release is deployed and staging access protection is verified:
+
+```sh
+cd /absolute/application/private_html/krishigo
+python3 api-service/bin/provision_runtime.py --public-root /absolute/application/public_html --admin krishigo-admin
+```
+
+The script prompts for a strong password, creates a private 0700 host-state directory with a 0600 account roster and activation marker, and enables internal JSON workflows via the connected bootstrap's fixed sibling discovery. No web setup endpoint, default password, automatic operator account or overwriting existing state. Existing explicitly set PHP environment settings override defaults, including disabled values. Existing custom roots require KRISHIGO_PRIVATE_APP_ROOT. The script refuses existing host-state or CLI account/store overrides; check PHP-FPM overrides separately before provisioning. If already configured, retain your existing roster/store rather than create another. The deployment package never includes host-state. The CLI does not grant external provider access, enable AI generation, weather, paid services, market workers or media. Use existing provider settings, cron configuration, and the admin readiness page. Confirm login, module state, real records, and backup host-state after provisioning. If permissions or host paths differ, stop and inspect with the hosting administrator. No hosted activation is performed by GitHub CI.

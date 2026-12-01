@@ -59,7 +59,9 @@ export default function ConnectedJsonApp(){
  function changePreview(value:boolean){setPreview(value);try{sessionStorage.setItem('kg-ui-preview',value?'1':'0');}catch{/* UI preference only */}}
  useEffect(()=>{try{localStorage.setItem('kg-product-theme',theme);}catch{/* preference only */}},[theme]);
  useEffect(()=>{let active=true;setConnection('checking');setIdentity(null);void api.initialize().then(()=>api.identity()).then(r=>{if(active){setIdentity(r.identity);setConnection('ready');if(r.identity){setPreview(false);try{sessionStorage.removeItem('kg-ui-preview');}catch{/* preference only */}}}}).catch(()=>{if(active){setIdentity(null);setConnection('unavailable');}});return()=>{active=false;};},[route,retry]);
- useEffect(()=>{if(route!=='home')return;let active=true;setMarket(null);setMarketState('checking');void readPunePublished().then(r=>{if(active){setMarket(r);setMarketState('ready');}}).catch(()=>{if(active)setMarketState('unavailable');});return()=>{active=false;};},[route,retry]);
+ useEffect(()=>{if(route!=='home')return;const controller=new AbortController();let timer:ReturnType<typeof setTimeout>|undefined;let tries=0;setMarket(null);setMarketState('checking');
+  async function read(){try{const r=await readPunePublished(controller.signal);if(controller.signal.aborted)return;setMarket(old=>r.count||!old?.count?r:old);setMarketState('ready');if(r.refreshDue&&tries++<8)timer=setTimeout(()=>void read(),20000);}catch{if(!controller.signal.aborted){setMarketState('unavailable');if(tries++<3)timer=setTimeout(()=>void read(),20000);}}}
+  void read();return()=>{controller.abort();if(timer!==undefined)clearTimeout(timer);};},[route,retry]);
  useEffect(()=>{setWeather(null);if(route!=='home'||connection!=='ready'||!identity)return;let active=true;void api.weatherForecast('pune').then(r=>{if(active)setWeather(r);}).catch(()=>{});return()=>{active=false;};},[route,connection,identity]);
  const labels=navCopy[language];
  const name=(m:{id:number;name:string})=>moduleName(language,m.id,m.name);

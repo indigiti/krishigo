@@ -1,8 +1,5 @@
-/** Independent public, read-only data layer. The sibling KrushiWorld application
- * owns acquisition and publication; no account cookies or credentials are invented.
- * Requests remain on this origin and use only its documented public GET routes.
- */
-const ROOT='/krushiworld/api/v1';
+/** Read-only native KrishiGo market snapshots. No browser access to provider credentials. */
+const ROOT='/krishigo/api/v1/public-markets';
 export type PublishedRate={commodity:string;market:string;market_id:string;price:number;min:number;max:number;unit:string;price_type:'average'|'modal';report_date:string;stale:boolean;source:string;variety:string;grade:string};
 export type PublishedReport={status:'published_snapshot'|'awaiting_import';count:number;items:PublishedRate[];refreshDue:boolean};
 export type PublishedMarket={id:string;name:string;state:string;district:string;records:number};
@@ -23,7 +20,7 @@ function marketId(x:unknown){const id=str(x);if(!/^[a-z0-9-]{1,110}$/.test(id))t
 async function read(path:string,signal?:AbortSignal){
  const timeout=AbortSignal.timeout(15000);
  const res=await fetch(ROOT+path,{method:'GET',credentials:'same-origin',redirect:'error',cache:'no-store',signal:signal?AbortSignal.any([signal,timeout]):timeout,headers:{Accept:'application/json'}});
- if(!res.ok||!res.headers.get('content-type')?.toLowerCase().includes('application/json'))throw Error('Published KrushiWorld service unavailable');
+ if(!res.ok||!res.headers.get('content-type')?.toLowerCase().includes('application/json'))throw Error('Published market service unavailable');
  const reader=res.body?.getReader();if(!reader)throw Error('Missing published report');
  const decoder=new TextDecoder();let size=0,raw='';
  try{for(;;){const x=await reader.read();if(x.done)break;size+=x.value.byteLength;if(size>16*1024*1024)throw Error('Published report exceeds size limit');raw+=decoder.decode(x.value,{stream:true});}raw+=decoder.decode();}
@@ -45,7 +42,7 @@ export function normalizePublished(body:unknown,selected?:string):PublishedRepor
   const date=reportDate(r.date),min=number(r.min),max=number(r.max),price=number(r.average),unit=str(r.unit);
   if(min>price||price>max||national&&(r.price_type!=='modal'||unit!=='quintal'))throw Error('Invalid published price range or unit');
   if(!national&&r.price_type!==undefined&&r.price_type!==null&&r.price_type!=='average')throw Error('Unexpected Pune price semantics');
-  return {market_id:id,market:str(r.market_name||r.market_name_en),commodity:str(r.name_en||r.source_name||r.name_mr),variety:str(r.variety,false),grade:str(r.grade,false),unit,price_type:national?'modal':'average',price,min,max,report_date:date,stale:(Date.parse(todayIST())-Date.parse(date))/86400000>1,source:national?'AGMARKNET via KrushiWorld':'Pune APMC via KrushiWorld'};
+  return {market_id:id,market:str(r.market_name||r.market_name_en),commodity:str(r.name_en||r.source_name||r.name_mr),variety:str(r.variety,false),grade:str(r.grade,false),unit,price_type:national?'modal':'average',price,min,max,report_date:date,stale:(Date.parse(todayIST())-Date.parse(date))/86400000>1,source:str(r.source,false)||(national?'AGMARKNET / data.gov.in':'Pune APMC')};
  });
  return {status:items.length?'published_snapshot':'awaiting_import',count:items.length,items,refreshDue:root.fallback_due===true||items.length===0};
 }
