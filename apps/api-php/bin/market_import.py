@@ -16,6 +16,7 @@ from pathlib import Path
 import re
 import tempfile
 import urllib.request
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 MAX = 16 * 1024 * 1024
@@ -25,8 +26,8 @@ MARKET = re.compile(r"agmarknet-[a-z0-9-]{1,100}\Z")
 REGISTRY = {
     "pune": {"label": "Pune APMC via KrushiWorld", "mode": "api", "interval": 300},
     "national": {"label": "AGMARKNET via KrushiWorld", "mode": "api", "interval": 21600},
-    "sugar-wholesale": {"label": "ChiniMandi wholesale", "mode": "manual-approved", "interval": None},
-    "sugar-tenders": {"label": "ChiniMandi tenders", "mode": "manual-approved", "interval": None},
+    "sugar-wholesale": {"label": "ChiniMandi wholesale", "mode": "manual-approved", "interval": 1800},
+    "sugar-tenders": {"label": "ChiniMandi tenders", "mode": "manual-approved", "interval": 1800},
 }
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -42,8 +43,42 @@ def partition(source, market=None):
         raise ValueError("invalid source")
     return source
 
+def sugar_url(source):
+    if source not in ("sugar-wholesale","sugar-tenders"):
+        raise ValueError("invalid sugar source")
+    if os.getenv("KRISHIGO_SUGAR_AUTOMATIC")!="enabled" or not os.getenv("KRISHIGO_SUGAR_RIGHTS_REFERENCE","").strip():
+        raise ValueError("automatic source disabled")
+    suffix="WHOLESALE" if source=="sugar-wholesale" else "TENDERS"
+    url=os.getenv("KRISHIGO_SUGAR_"+suffix+"_URL","")
+    p=urlsplit(url)
+    # Operator-configured licensed normalized JSON feed only; no browser URL, redirects or userinfo.
+    if p.scheme!="https" or p.hostname not in ("www.chinimandi.com","chinimandi.com") or p.port not in (None,443) or p.username or p.password or p.fragment or not p.path or len(url)>2000:
+        raise ValueError("licensed source endpoint required")
+    return url
+
+def fetch_sugar(source):
+    url=sugar_url(source)
+    headers={"Accept":"application/json","User-Agent":"KrishiGo-DataSync/1.0"}
+    token=os.getenv("KRISHIGO_SUGAR_API_TOKEN","")
+    if token: headers["Authorization"]="Bearer "+token
+    opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
+    with opener.open(urllib.request.Request(url,headers=headers),timeout=30) as r:
+        if r.status!=200 or r.headers.get_content_type()!="application/json":
+            raise ValueError("invalid licensed source response")
+        raw=r.read(MAX+1)
+    if len(raw)>MAX: raise ValueError("oversize")
+    data=json.loads(raw)
+    if not isinstance(data,dict) or data.get("ok") is not True or not isinstance(data.get("data"),dict):
+        raise ValueError("invalid licensed envelope")
+    rows=data["data"].get("records")
+    if not isinstance(rows,list) or data["data"].get("count")!=len(rows) or data["data"].get("complete") is not True:
+        raise ValueError("incomplete licensed snapshot")
+    return data
+
 def fetch(source, market=None):
     partition(source, market)
+    if source.startswith("sugar-"):
+        return fetch_sugar(source)
     if source not in ("pune", "national"):
         raise ValueError("automatic source disabled")
     path = "/api/v1/latest" if source == "pune" else "/api/v1/mandis/" + market + "/rates?limit=2000"
@@ -214,13 +249,18 @@ def stamp(): return dt.datetime.now(dt.timezone.utc).isoformat()
 def run(root,source,market=None,file=None,approve=False,scheduled=False):
     key=partition(source,market)
     status=root/(key+".status.json")
-    with (root/(key+".lock")).open("a") as lock:
+    lock_path=root/(key+".lock")
+    if lock_path.is_symlink(): raise ValueError("unsafe lock")
+    with lock_path.open("a") as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         if scheduled and status.exists():
             prev=read(status)
             elapsed=(dt.datetime.now(dt.timezone.utc)-dt.datetime.fromisoformat(prev["attempted_at"])).total_seconds()
             interval=REGISTRY[source]["interval"] or 3600
-            if elapsed<(3600 if prev["status"]=="failed" else interval):
+            if (root/(key+".json")).is_file() or prev["status"]=="failed":
+                if elapsed<(3600 if prev["status"]=="failed" else interval):
+                    return {"status":"not_due"}
+            elif elapsed<60:
                 return {"status":"not_due"}
         try:
             if file is None:

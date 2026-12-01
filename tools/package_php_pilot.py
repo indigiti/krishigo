@@ -20,7 +20,7 @@ BACKEND = (
     'src/Json/Services.php', 'src/Json/Store.php', 'src/Json/WorkflowRepository.php', 'src/Json/RecordGuid.php', 'src/Json/FarmWorkspace.php',
     'src/Json/Queue.php', 'src/Json/ModuleDrafts.php', 'src/Json/LiveMandi.php',
     'src/Json/InputContracts.php', 'src/Json/Inputs.php',
-    'src/Json/MarketData.php', 'bin/market_import.py',
+    'src/Json/MarketData.php', 'src/Json/MarketSync.php', 'bin/market_import.py', 'bin/market_sync.py',
     'src/Json/CommodityData.php', 'bin/commodity_import.py', 'fixtures/commodity-exchanges.json',
     'fixtures/catalog.json', 'fixtures/module-registry.json',
     'fixtures/module-workflow-contracts.json', 'src/Json/Contracts.php',
