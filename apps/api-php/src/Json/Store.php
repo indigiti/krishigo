@@ -14,7 +14,7 @@ require_once __DIR__.'/RecordGuid.php';
 final class Store implements WorkflowRepository {
     private const DOMAINS = ['marketplace','buyers','community','plant','services','editorial'];
     // Isolated module-11 repositories. Existing workflow health and domain routes stay unchanged.
-    private const INPUT_DOMAINS = ['input-products','input-sources','input-soil','input-applications','input-plans','input-suppliers','input-offers','input-enquiries','input-ocr','input-regulatory','input-recalls','input-expert','input-watches','farm-fields','farm-activity','source-news','source-knowledge','source-schemes','source-learning'];
+    private const INPUT_DOMAINS = ['input-products','input-sources','input-soil','input-applications','input-plans','input-suppliers','input-offers','input-enquiries','input-ocr','input-regulatory','input-recalls','input-expert','input-watches','farm-fields','farm-activity','source-news','source-knowledge','source-schemes','source-learning','source-finance'];
     private string $directory;
 
     public function __construct(string $directory) {

@@ -18,8 +18,8 @@ export type BoardSchema={title:string;action:string;fields:Record<string,[string
 export type BoardRecord={guid:string;status:string;fields:Record<string,string|number>;is_owner:boolean;direction?:'sent'|'received';created_at:string};
 export type WeatherDay={date:string;temperature_2m_max:number|null;temperature_2m_min:number|null;precipitation_sum:number|null;precipitation_probability_max:number|null;wind_speed_10m_max:number|null};
 export type PrivateMedia={guid:string;name:string;mime:string;bytes:number;sha256:string;created_at:string};
-export type ContentRecord={guid:string;status:string;created_at:string;fields:{title:string;summary:string;source_url:string;source_date:string}};
-export type ContentKind='news'|'knowledge'|'schemes'|'learning';
+export type ContentRecord={guid:string;status:string;created_at:string;fields:{title:string;summary:string;source_url:string;source_date:string;provider?:string;category?:string;authorization_reference?:string}};
+export type ContentKind='news'|'knowledge'|'schemes'|'learning'|'finance';
 export type TradeOffer={guid:string;status:string;crop:string;district:string;grade:string;quantity_kg:number;price_paise_kg:number;revision:number;is_owner?:boolean;created_at:string};
 export type TradeEnquiry={guid:string;offer_guid:string;quantity_kg:number;message:string;response?:string;status:string;revision:number;direction:'sent'|'received';crop:string;created_at:string};
 export type AccountProfile={username:string;guid:string|null;display_name:string;district:string;language:string;role:string;active:boolean;verified_identity:false};
@@ -45,6 +45,12 @@ export class JsonStagingClient {
  async commodityRates(exchange:string,commodity:string,date:string,offset:number){return this.call<{status:string;count:number;trade_date?:string;report_age_days?:number;items:Array<{commodity:string;symbol:string;contract_id:string;expiry:string;currency:string;quote_unit:string;open:number|null;high:number|null;low:number|null;close:number|null;settlement:number|null;volume:number|null;open_interest:number|null}>}>('GET','/staging/commodities/rates?'+new URLSearchParams({exchange,commodity,date:date||'latest',offset:String(offset)}));}
  async marketRates(partition:string,offset=0){return this.call<{status:string;count:number;imported_at?:string;items:Array<{commodity:string;market:string;price:number;min:number;max:number;unit:string;price_type:string;report_date:string;stale:boolean;source:string;grade?:string;tax_basis?:string;tender_id?:string;payment_date?:string;lifting_date?:string}>}>('GET','/staging/market-data/rates?'+new URLSearchParams({partition,offset:String(offset)}));}
  async marketStatus(partition:string){return this.call<{sources:Record<string,{status:string;attempted_at:string|null;count:number|null}>}>('GET','/staging/market-data/status?'+new URLSearchParams({partition}));}
+ async knowledgeQuery(query:string,generate=false,external_consent=false){
+  const response=await fetch(url('/knowledge-assistant/query'),{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(30000),headers:{Accept:'application/json','Content-Type':'application/json','X-CSRF-Token':this.csrf},body:JSON.stringify({query,generate,external_consent})});
+  const data=await response.json().catch(()=>({error:'invalid_api_response'}));
+  if(!response.ok)throw Error(typeof data.error==='string'?data.error:'HTTP '+response.status);
+  return data as {status:string;sources:Array<{guid:string;title:string;summary:string;source_url:string;source_date:string}>;answer:string|null;generated:boolean;model_configured:boolean};
+ }
  async cropSeries(partition:string,q:string,page=1){return this.call<{status:string;items:CropSeries[];total:number;page?:number;limit?:number}>('GET','/crop-history/series?'+new URLSearchParams({partition,q,page:String(page)}));}
  async cropHistory(partition:string,series:string,days:string){return this.call<{status:string;items:CropHistoryPoint[];total:number;from?:string;to?:string;snapshots_read?:number;scan_limited:boolean}>('GET','/crop-history/rates?'+new URLSearchParams({partition,series,days}));}
  async civicList(kind:CivicKind,scope:string,page=1,q=''){return this.call<{items:CivicRecord[];total:number;page:number;limit:number}>('GET','/'+kind+'?'+new URLSearchParams({scope,page:String(page),q}));}

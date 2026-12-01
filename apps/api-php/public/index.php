@@ -40,6 +40,12 @@ if ($path === '/api/v1/mandi/daily' && kg_env('KRISHIGO_API_MODE') !== 'producti
     \KrishiGo\Json\LiveMandi::dispatch($method, $_GET);
 }
 
+// Reviewed knowledge retrieval and optional source-grounded model responses.
+if (str_starts_with($path,'/api/v1/knowledge-assistant/')) {
+    require_once dirname(__DIR__).'/src/Json/KnowledgeAssistant.php';
+    \KrishiGo\Json\KnowledgeAssistant::dispatch($method,$path);
+}
+
 // Historical physical market observations from authorized imported reports.
 if (str_starts_with($path,'/api/v1/crop-history/')) {
     require_once dirname(__DIR__).'/src/Json/CropHistory.php';

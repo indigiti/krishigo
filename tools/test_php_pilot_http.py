@@ -272,4 +272,17 @@ class PilotHTTP(unittest.TestCase):
   code,history=self.request('GET','/crop-history/rates?partition=pune&days=7&series='+series);self.assertEqual(code,200)
   self.assertEqual([p['price'] for p in history['items']],[18,20])
   self.assertFalse(history['live_quote'])
+ def test_knowledge_retrieval_and_finance_directory(self):
+  editor=self.sign_in('pilot-editor')
+  fields={'title':'CI irrigation reference','summary':'Test irrigation water management content','source_url':'https://example.org/test','source_date':'2025-01-01'}
+  code,new=self.request('POST','/content-library/knowledge',fields,editor,'knowledge-test-create-01');self.assertEqual(code,201);guid=new['item']['guid']
+  finance=dict(fields,title='CI official finance reference',provider='Test authority',category='financial_education',authorization_reference='CI-TEST')
+  code,new=self.request('POST','/content-library/finance',finance,editor,'finance-test-create-01');self.assertEqual(code,201);fid=new['item']['guid']
+  admin=self.sign_in('pilot-admin')
+  for kind,record in [('knowledge',guid),('finance',fid)]:
+   code,_=self.request('POST','/content-library/'+kind+'/'+record+'/review',{'decision':'approve','reason':'CI independent review'},admin);self.assertEqual(code,200)
+  farmer=self.sign_in('pilot-farmer')
+  code,result=self.request('POST','/knowledge-assistant/query',{'query':'irrigation water','generate':False},farmer);self.assertEqual(code,200);self.assertEqual(result['sources'][0]['guid'],guid);self.assertFalse(result['generated'])
+  code,result=self.request('POST','/knowledge-assistant/query',{'query':'irrigation water','generate':True},farmer);self.assertEqual(code,422)
+  code,result=self.request('GET','/content-library/finance');self.assertEqual(code,200);self.assertEqual(result['items'][0]['fields']['authorization_reference'],'CI-TEST')
 if __name__=='__main__':unittest.main()
