@@ -1,0 +1,15 @@
+{
+  "publisher": "World Bank",
+  "dataset": "Commodity Price Data (Pink Sheet)",
+  "published": "2026-11-03",
+  "source": "https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/related/CMO-Pink-Sheet-November-2026.pdf#page=1",
+  "license": "CC BY 4.0",
+  "licenseUrl": "https://datacatalog.worldbank.org/search/dataset/0038238/commodity-prices-history-and-projections",
+  "unit": "USD/kg",
+  "frequency": "monthly average",
+  "observations": [
+    {"month":"2026-08","world":0.38,"eu":0.38,"us":0.82},
+    {"month":"2026-09","world":0.41,"eu":0.38,"us":0.85},
+    {"month":"2026-10","world":0.43,"eu":0.37,"us":0.92}
+  ]
+}
