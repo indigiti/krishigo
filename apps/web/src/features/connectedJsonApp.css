@@ -80,3 +80,5 @@
 
 /* Keep connected workspaces within the available viewport. */
 .kg-connected.app-shell{display:flex;grid-template-columns:none;width:100%;min-width:0}.kg-connected-main{flex:1 1 0;min-width:0;max-width:100%}.kg-connected-content{width:100%;grid-template-columns:minmax(0,1fr);box-sizing:border-box}.kg-connected-content>.workspace-form{width:100%;max-width:100%;box-sizing:border-box}.kg-connected-content>.kg-account-card{width:min(100%,760px)}.kg-service-empty{max-width:100%;width:100%;justify-items:start;box-sizing:border-box}.kg-service-empty h2{margin:0}.kg-service-empty .btn{justify-self:start}
+
+.kg-official-resources{display:grid;gap:14px;min-width:0}.kg-official-resources h2{display:flex;align-items:center;gap:8px}.kg-official-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px}.kg-official-grid .connected-record{display:grid;gap:8px;align-content:start;justify-items:start;margin:0;padding:18px;border:1px solid var(--line);border-radius:12px;background:var(--panel-soft)}.kg-official-grid h3,.kg-official-grid p{margin:0}.kg-official-grid a{display:inline-flex;align-items:center;gap:6px;text-decoration:none}

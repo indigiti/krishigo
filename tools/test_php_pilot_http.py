@@ -49,6 +49,7 @@ class PilotHTTP(unittest.TestCase):
    KRISHIGO_JSON_REGISTRATION='enabled',
    KRISHIGO_JSON_TRADE='enabled',
    KRISHIGO_JSON_EDITORIAL='enabled',
+   KRISHIGO_PUBLIC_LIBRARY='enabled',
    KRISHIGO_JSON_MEDIA='enabled',
    KRISHIGO_WEATHER_ENABLED='disabled',
    KRISHIGO_MARKET_IMPORT='enabled',
@@ -190,13 +191,19 @@ class PilotHTTP(unittest.TestCase):
   fields={'title':'Test source item','summary':'Test-only summary','source_url':'https://example.org/report','source_date':'2025-01-01'}
   code,new=self.request('POST','/content-library/news',fields,editor,'content-test-key-0001');self.assertEqual(code,201)
   guid=new['item']['guid']
+  self.client=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+  code,rows=self.request('GET','/content-library/news');self.assertEqual(code,200);self.assertEqual(rows['total'],0)
+  code,_=self.request('GET','/content-library/news?scope=review');self.assertEqual(code,401)
+  editor=self.sign_in('pilot-editor')
   code,_=self.request('POST','/content-library/news/'+guid+'/review',{'decision':'approve','reason':'Reviewed source test'},editor);self.assertEqual(code,403)
   self.sign_in('pilot-buyer')
   code,rows=self.request('GET','/content-library/news');self.assertEqual(code,200);self.assertEqual(rows['total'],0)
   admin=self.sign_in('pilot-admin')
   code,_=self.request('POST','/content-library/news/'+guid+'/review',{'decision':'approve','reason':'Reviewed source test'},admin);self.assertEqual(code,200)
-  self.sign_in('pilot-buyer')
-  code,rows=self.request('GET','/content-library/news');self.assertEqual(code,200);self.assertEqual(rows['total'],1);self.assertEqual(rows['items'][0]['status'],'published');self.assertNotIn('owner',rows['items'][0])
+  self.client=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+  code,rows=self.request('GET','/content-library/news');self.assertEqual(code,200);self.assertEqual(rows['total'],1);self.assertEqual(rows['items'][0]['status'],'published');self.assertEqual(set(rows['items'][0]),{'guid','status','created_at','fields'});self.assertEqual(set(rows['items'][0]['fields']),{'title','summary','source_url','source_date'})
+  code,_=self.request('GET','/content-library/news?scope=mine');self.assertEqual(code,401)
+  code,_=self.request('GET','/content-library/finance');self.assertEqual(code,401)
  def test_private_media_owner_isolation(self):
   token=self.sign_in('pilot-farmer')
   png=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lxoAAAAASUVORK5CYII=')

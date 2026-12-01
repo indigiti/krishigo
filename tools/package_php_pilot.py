@@ -14,7 +14,7 @@ from package_staging import ROOT
 
 SRC = ROOT / 'apps' / 'api-php'
 BACKEND = (
-    'public/index.php', 'src/Core.php', 'src/Json/AccountApi.php', 'src/Json/PersonalWorkspace.php', 'src/Json/TradeApi.php', 'src/Json/EditorialContent.php', 'src/Json/MediaApi.php', 'src/Json/WeatherApi.php', 'src/Json/ServiceBoard.php', 'src/Json/CivicWorkflows.php', 'src/Json/CropHistory.php', 'src/Json/KnowledgeAssistant.php',
+    'public/index.php', 'src/Core.php', 'src/Json/AccountApi.php', 'src/Json/RuntimeHealth.php', 'bin/runtime_check.py', 'src/Json/PersonalWorkspace.php', 'src/Json/TradeApi.php', 'src/Json/EditorialContent.php', 'src/Json/MediaApi.php', 'src/Json/WeatherApi.php', 'src/Json/ServiceBoard.php', 'src/Json/CivicWorkflows.php', 'src/Json/CropHistory.php', 'src/Json/KnowledgeAssistant.php',
     'src/Modules/Registry.php',
     'src/Json/Api.php', 'src/Json/Doctor.php',
     'src/Json/Services.php', 'src/Json/Store.php', 'src/Json/WorkflowRepository.php', 'src/Json/RecordGuid.php', 'src/Json/FarmWorkspace.php',
@@ -118,6 +118,9 @@ if ($kgRoot !== false && $kgPublic !== false && $kgRoot !== $kgPublic &&
                     'KRISHIGO_VISITOR_SYNC'=>'enabled',
                     'KRISHIGO_PHP_MARKET_FALLBACK'=>'enabled',
                 ];
+                // Do not automatically republish existing editorial collections.
+                $kgLibrary=$kgState.'/public-library.json';
+                if($kgSafeFile($kgLibrary,4096)&&json_decode((string)file_get_contents($kgLibrary),true)===['schema'=>1,'enabled'=>true])$kgDefaults['KRISHIGO_PUBLIC_LIBRARY']='enabled';
                 foreach ($kgDefaults as $kgKey=>$kgValue) if (getenv($kgKey)===false) putenv($kgKey.'='.$kgValue);
             }
         } catch (\Throwable $e) { /* fail closed; no configuration details sent to browser */ }

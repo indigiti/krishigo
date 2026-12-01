@@ -151,3 +151,16 @@ test('customer screens hide server diagnostics and admin controls during downtim
  await expect(page.getByText('Service activation & readiness')).toHaveCount(0);
  expect(adminRequests).toBe(0);
 });
+
+
+test('official scheme portals stay usable without the account runtime',async({page})=>{
+ test.skip(process.env.KG_TEST_CONNECTED_RELEASE!=='1','Connected release only');
+ await page.route('**/api/v1/**',r=>r.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'protected_staging_api_inactive'})}));
+ await page.goto('/krishigo/government-schemes/');
+ const portals=page.getByRole('region',{name:'Official government portals'});
+ await expect(portals.getByRole('link')).toHaveCount(4);
+ await expect(portals.getByRole('link').first()).toHaveAttribute('href','https://pmkisan.gov.in/');
+ await expect(page.getByText(/Publication requires a different editor/)).toHaveCount(0);
+ await expect(page.getByRole('link',{name:'Sign in',exact:true})).toHaveCount(0);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
+});
