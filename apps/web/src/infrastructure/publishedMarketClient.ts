@@ -63,11 +63,11 @@ async function withRecovery<T>(path:string,parse:(body:unknown)=>T,has:(v:T)=>bo
  throw failed??Error('market_runtime_unavailable');
 }
 export async function readPunePublished(signal?:AbortSignal){
- return withRecovery('/latest',normalizePublished,report=>report.count>0,signal,report=>({...report,delivery:'krushiworld',refreshDue:true}));
+ return withRecovery<PublishedReport>('/latest',normalizePublished,report=>report.count>0,signal,report=>({...report,delivery:'krushiworld',refreshDue:true}));
 }
 export async function readNationalPublished(id:string,signal?:AbortSignal){
  if(!/^agmarknet-[a-z0-9-]{1,100}$/.test(id))throw Error('Invalid national market');
- return withRecovery('/mandis/'+id+'/rates?limit=2000',body=>normalizePublished(body,id),report=>report.count>0,signal);
+ return withRecovery<PublishedReport>('/mandis/'+id+'/rates?limit=2000',body=>normalizePublished(body,id),report=>report.count>0,signal,report=>({...report,delivery:'krushiworld',refreshDue:true}));
 }
 export function normalizeDirectory(body:unknown):PublishedMarket[]{
  const root=object(body);if(root.ok!==true)throw Error('Source directory unavailable');
