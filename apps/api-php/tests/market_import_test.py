@@ -1,10 +1,12 @@
 import datetime as dt
 import importlib.util
 import tempfile
+import sys
 from pathlib import Path
 import unittest
 from unittest.mock import patch
 
+sys.path.insert(0,str(Path(__file__).parents[1]/"bin"))
 spec=importlib.util.spec_from_file_location("market_import",Path(__file__).parents[1]/"bin"/"market_import.py")
 m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
 
@@ -43,10 +45,10 @@ class ImportTests(unittest.TestCase):
     def test_failure_backoff(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d)
-            with patch.object(m,"fetch",return_value=envelope(row())):
+            with patch.object(m,"native_pune",return_value=self.norm(row())):
                 self.assertEqual(m.run(root,"pune")["status"],"imported")
             before=(root/"pune.json").read_bytes()
-            with patch.object(m,"fetch",side_effect=OSError):
+            with patch.object(m,"native_pune",side_effect=OSError):
                 with self.assertRaises(OSError):m.run(root,"pune")
                 self.assertEqual(m.run(root,"pune",scheduled=True)["status"],"not_due")
             self.assertEqual(before,(root/"pune.json").read_bytes())

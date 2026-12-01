@@ -10,10 +10,7 @@ import market_import as core
 
 def configured():
     sources=[("pune","pune",None)]
-    ids=[x.strip() for x in os.getenv("KRISHIGO_SYNC_NATIONAL_MARKETS","").split(",") if x.strip()]
-    if len(ids)>24 or len(set(ids))!=len(ids):raise ValueError("invalid market list")
-    for key in ids:
-        core.partition("national",key);sources.append((key,"national",key))
+    if os.getenv("KRISHIGO_OGD_API_KEY","").strip():sources.append(("national","national",None))
     for key in ("sugar-wholesale","sugar-tenders"):
         try:core.sugar_url(key)
         except ValueError:continue
@@ -31,8 +28,9 @@ def state(root,key):
 def due(root,entry,now):
     key,source,_=entry
     d,last=state(root,key)
-    interval=3600 if d.get("status")=="failed" else core.REGISTRY[source]["interval"]
-    if not (root/(key+".json")).is_file() and d.get("status")!="failed":interval=60
+    from native_market import pune
+    interval=3600 if d.get("status")=="failed" else (max(60,pune.interval()//len(pune.CONFIG["markets"])) if source=="pune" else core.REGISTRY[source]["interval"])
+    if not (root/("national-directory.json" if source=="national" else key+".json")).is_file() and d.get("status")!="failed":interval=60
     return last+interval<=now,last
 
 def tick(root, runner=core.run, now=None):
@@ -56,7 +54,13 @@ def tick(root, runner=core.run, now=None):
         for _,_,(key,source,market) in sorted(candidates)[:3]:
             info["active_source"]=key;info["heartbeat_at"]=core.stamp();core.atomic(heartbeat,info)
             try:
-                out=runner(root,source,market=market,scheduled=True)
+                if source=="national":
+                    try:
+                        count=core.native_national(root);out={"status":"imported","attempted_at":core.stamp(),"count":count}
+                    except Exception:
+                        out={"status":"failed","attempted_at":core.stamp()}
+                    core.atomic(root/"national.status.json",out)
+                else:out=runner(root,source,market=market,scheduled=True)
                 info["results"][key]=out.get("status","unknown")
             except BlockingIOError:
                 info["results"][key]="busy";continue

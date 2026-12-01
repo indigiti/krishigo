@@ -11,7 +11,7 @@ import market_sync as sync
 
 class SyncTests(unittest.TestCase):
     def test_worker_due_and_cooldown(self):
-        with tempfile.TemporaryDirectory() as d,patch.dict(os.environ,{"KRISHIGO_SYNC_NATIONAL_MARKETS":"agmarknet-test","KRISHIGO_SUGAR_AUTOMATIC":"disabled"},clear=False):
+        with tempfile.TemporaryDirectory() as d,patch.dict(os.environ,{"KRISHIGO_OGD_API_KEY":"","KRISHIGO_SUGAR_AUTOMATIC":"disabled"},clear=False):
             root=Path(d); calls=[]
             def runner(root,source,market=None,scheduled=False):
                 key=core.partition(source,market);calls.append(key)
@@ -20,7 +20,7 @@ class SyncTests(unittest.TestCase):
                 return {"status":"failed" if key=="pune" else "imported"}
             (root/"pune.refresh-request").touch()
             first=sync.tick(root,runner)
-            self.assertEqual(calls,["pune","agmarknet-test"])
+            self.assertEqual(calls,["pune"])
             self.assertEqual(first["status"],"degraded")
             self.assertFalse((root/"pune.refresh-request").exists())
             self.assertEqual(sync.tick(root,runner)["results"],{})

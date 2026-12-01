@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Private server CLI; adapted from KrushiWorld refresh.py/national.py at 987590861d6c63858936e0d361f8cd2f7fea12cf.
-Use published upstream snapshots, not duplicate crawlers. No SQL or third-party packages.
+Collect direct source observations. No SQL or third-party packages.
 """
 import argparse
-import base64
 import csv
 import datetime as dt
 import fcntl
@@ -20,12 +19,11 @@ from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 MAX = 16 * 1024 * 1024
-ORIGIN = "https://stage.digiti.in/krushiworld"
 TZ = ZoneInfo("Asia/Kolkata")
 MARKET = re.compile(r"agmarknet-[a-z0-9-]{1,100}\Z")
 REGISTRY = {
-    "pune": {"label": "Pune APMC via KrushiWorld", "mode": "api", "interval": 300},
-    "national": {"label": "AGMARKNET via KrushiWorld", "mode": "api", "interval": 21600},
+    "pune": {"label": "Pune APMC", "mode": "api", "interval": 300},
+    "national": {"label": "AGMARKNET / data.gov.in", "mode": "api", "interval": 21600},
     "sugar-wholesale": {"label": "ChiniMandi wholesale", "mode": "manual-approved", "interval": 1800},
     "sugar-tenders": {"label": "ChiniMandi tenders", "mode": "manual-approved", "interval": 1800},
 }
@@ -76,26 +74,60 @@ def fetch_sugar(source):
     return data
 
 def fetch(source, market=None):
-    partition(source, market)
-    if source.startswith("sugar-"):
-        return fetch_sugar(source)
-    if source not in ("pune", "national"):
-        raise ValueError("automatic source disabled")
-    path = "/api/v1/latest" if source == "pune" else "/api/v1/mandis/" + market + "/rates?limit=2000"
-    headers = {"Accept":"application/json","User-Agent":"KrishiGo-DataSync/1.0"}
-    user, secret = os.getenv("KRISHIGO_KW_USER"), os.getenv("KRISHIGO_KW_PASSWORD")
-    if bool(user) != bool(secret):
-        raise ValueError("incomplete credentials")
-    if user:
-        headers["Authorization"] = "Basic " + base64.b64encode((user+":"+secret).encode()).decode()
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
-    with opener.open(urllib.request.Request(ORIGIN+path,headers=headers), timeout=30) as r:
-        if r.status != 200 or r.headers.get_content_type() != "application/json":
-            raise ValueError("invalid response")
-        raw = r.read(MAX+1)
-    if len(raw)>MAX:
-        raise ValueError("oversize")
-    return json.loads(raw)
+    partition(source,market)
+    if source.startswith("sugar-"):return fetch_sugar(source)
+    raise ValueError("use native scheduled source collector")
+
+def native_pune(root):
+    from native_market import pune
+    # Reuse previously published feed data on failures; one feed per worker tick.
+    target=root/"pune.json"
+    old=snapshot(target,"pune")["records"] if target.exists() else []
+    feeds=pune.CONFIG["markets"]
+    cursor=root/"pune-cursor.json"
+    position=read(cursor).get("next",0) if cursor.exists() else 0
+    index=int(position)%len(feeds);feed=feeds[index]
+    atomic(cursor,{"next":(index+1)%len(feeds)})
+    prior=[r for r in old if r["feed"]==feed["slug"]]
+    previous=max((r["report_date"] for r in prior),default=None)
+    found=pune.find_latest_populated(feed,previous)
+    if not found:raise ValueError("no populated APMC feed")
+    date,rows,_=found
+    if previous and date<previous:raise ValueError("older APMC feed")
+    fresh=normalize({"ok":True,"data":{"records":rows,"meta":{"records":len(rows)}}},"pune")
+    # Preserve all other feeds and their original provenance.
+    return sorted([r for r in old if r["feed"]!=feed["slug"]]+fresh,key=lambda r:(r["market_id"],r["feed"],r["commodity"],r["unit"]))
+
+def native_national(root):
+    from native_market import national
+    key=os.getenv("KRISHIGO_OGD_API_KEY","")
+    raw=national.retrieve(key)
+    grouped={};metadata={}
+    invalid=0
+    for row in raw:
+        item=national.transform(row)
+        if item is None:invalid+=1;continue
+        mid=item["market_id"]
+        grouped.setdefault(mid,[]).append(item)
+        metadata[mid]={"market_id":mid,"name_en":item["market_name"],"state":item["state"],"district":item["district"]}
+    if not grouped or invalid>len(raw)*0.1:raise ValueError("invalid national dataset")
+    # Validate every partition before replacing any snapshot. Keep old markets on failure.
+    normalized={mid:normalize({"ok":True,"data":{"records":items,"count":len(items)}},"national",mid) for mid,items in grouped.items()}
+    path=root/"national-directory.json"
+    previous=read(path).get("markets",[]) if path.exists() else []
+    directory={m["market_id"]:{**m,"records":0} for m in previous}
+    stamp_value=stamp()
+    failed=0
+    for mid,rows in normalized.items():
+        try:
+            publish(root,mid,rows,stamp_value)
+            directory[mid]={**metadata[mid],"records":len(rows)}
+        except ValueError:
+            failed+=1
+            if mid not in directory:raise
+    atomic(path,{"schema":1,"markets":sorted(directory.values(),key=lambda m:(m["state"],m["district"],m["name_en"]))})
+    if failed:raise ValueError("one or more national markets retained previous snapshot")
+    return len(raw)-invalid
 
 def label(row, key, optional=False):
     v = row.get(key)
@@ -256,7 +288,7 @@ def run(root,source,market=None,file=None,approve=False,scheduled=False):
         if scheduled and status.exists():
             prev=read(status)
             elapsed=(dt.datetime.now(dt.timezone.utc)-dt.datetime.fromisoformat(prev["attempted_at"])).total_seconds()
-            interval=REGISTRY[source]["interval"] or 3600
+            interval=60 if source=="pune" else REGISTRY[source]["interval"] or 3600
             if (root/(key+".json")).is_file() or prev["status"]=="failed":
                 if elapsed<(3600 if prev["status"]=="failed" else interval):
                     return {"status":"not_due"}
@@ -264,7 +296,9 @@ def run(root,source,market=None,file=None,approve=False,scheduled=False):
                 return {"status":"not_due"}
         try:
             if file is None:
-                rows=normalize(fetch(source,market),source,market)
+                if source=="pune":rows=native_pune(root)
+                elif source=="national":raise ValueError("use native national batch scheduler")
+                else:rows=normalize(fetch(source,market),source,market)
             else:
                 rows=normalize(manual(file,source),source,market)
                 if not approve:
