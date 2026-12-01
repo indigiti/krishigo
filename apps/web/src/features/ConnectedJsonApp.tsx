@@ -31,6 +31,7 @@ const Inputs = lazy(() => import('./ConnectedAgriInputs'));
 const Operations = lazy(() => import('./JsonOperations'));
 const PublishedMandi = lazy(() => import('./PublishedMandi'));
 const MarketReports = lazy(() => import('./MarketImports'));
+const SugarTenderReports = lazy(() => import('./SugarTenderIntelligence'));
 const CommodityReports = lazy(() => import('./CommodityMarkets'));
 const Controls = lazy(() => import('./SharedModuleControlPanel'));
 const domains: Partial<Record<number,DemoDomain>> = {4:'community',21:'plant'};
@@ -123,7 +124,7 @@ export default function ConnectedJsonApp(){
     {route==='mandi-pune'&&<PublishedMandi/>}
     {route==='mandi-india'&&<><PublishedMandi national/>{identity?.role==='admin'&&<details className="surface-card kg-provider-details"><summary>Direct AGMARKNET API filters (requires configured government API)</summary><Mandi/></details>}</>}
     {['commodities','commodity-mcx','commodity-ncdex','commodity-global'].includes(route)&&<CommodityReports key={route} initialExchange={route==='commodity-ncdex'?'ncdex':route==='commodity-global'?'cbot':'mcx'}/>}
-    {['sugar','sugar-wholesale','sugar-tenders'].includes(route)&&<><nav className="kg-source-tabs" aria-label="Sugar markets"><a aria-current={route!=='sugar-tenders'?'page':undefined} href={href('sugar-wholesale')}>Wholesale prices</a><a aria-current={route==='sugar-tenders'?'page':undefined} href={href('sugar-tenders')}>Tender reports</a></nav><MarketReports key={route} initialPartition={route==='sugar-tenders'?'sugar-tenders':'sugar-wholesale'} staff={identity?.role==='admin'}/></>}
+    {['sugar','sugar-wholesale','sugar-tenders'].includes(route)&&<><nav className="kg-source-tabs" aria-label="Sugar markets"><a aria-current={route!=='sugar-tenders'?'page':undefined} href={href('sugar-wholesale')}>Wholesale prices</a><a aria-current={route==='sugar-tenders'?'page':undefined} href={href('sugar-tenders')}>Tender reports</a></nav>{route==='sugar-tenders'?<SugarTenderReports key={route}/>:<MarketReports key={route} initialPartition='sugar-wholesale' staff={identity?.role==='admin'}/>}</>}
     {route==='operations'&&(identity?.role==='admin'?<Operations/>:<section className="surface-card kg-service-empty"><h1>Administration</h1><p>Administrator access is required.</p><a className="btn btn-primary" href={loginHref()}>Sign in</a></section>)}
     {route==='admin-centre'&&<AdminCentre/>}
     {route==='admin'&&(identity?.role==='admin'?<Controls/>:<section className="surface-card kg-service-empty"><h1>Administration</h1><p>Administrator access is required.</p><a className="btn btn-primary" href={loginHref()}>Sign in</a></section>)}

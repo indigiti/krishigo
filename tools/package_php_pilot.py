@@ -20,7 +20,7 @@ BACKEND = (
     'src/Json/Services.php', 'src/Json/Store.php', 'src/Json/WorkflowRepository.php', 'src/Json/RecordGuid.php', 'src/Json/FarmWorkspace.php',
     'src/Json/Queue.php', 'src/Json/ModuleDrafts.php', 'src/Json/LiveMandi.php',
     'src/Json/InputContracts.php', 'src/Json/Inputs.php',
-    'src/Json/MarketData.php', 'src/Json/MarketRuntime.php', 'bin/market_runtime.py', 'src/Json/PublicMarket.php', 'src/Json/MarketSync.php', 'src/Json/MarketFallback.php', 'src/Json/PunePhpFallback.php', 'bin/market_launch.py', 'bin/market_import.py', 'bin/market_sync.py', 'bin/native_market/__init__.py', 'bin/native_market/pune.py', 'bin/native_market/national.py', 'bin/native_market/sugar.py', 'bin/native_market/config.json', 'bin/native_market/commodity_map.json',
+    'src/Json/MarketData.php', 'src/Json/MarketRuntime.php', 'bin/market_runtime.py', 'bin/market_doctor.py', 'src/Json/PublicMarket.php', 'src/Json/MarketSync.php', 'src/Json/MarketFallback.php', 'src/Json/PunePhpFallback.php', 'bin/market_launch.py', 'bin/market_import.py', 'bin/market_sync.py', 'bin/native_market/__init__.py', 'bin/native_market/pune.py', 'bin/native_market/national.py', 'bin/native_market/sugar.py', 'bin/native_market/config.json', 'bin/native_market/commodity_map.json',
     'src/Json/CommodityData.php', 'bin/commodity_import.py', 'bin/provision_runtime.py', 'fixtures/commodity-exchanges.json',
     'fixtures/catalog.json', 'fixtures/module-registry.json', 'fixtures/official-sources.json',
     'fixtures/module-workflow-contracts.json', 'src/Json/Contracts.php',
@@ -171,7 +171,12 @@ if(is_string($kgPath)&&str_starts_with($kgPath,'/krishigo/api/v1/public-markets/
     if($kgReader!==$kgRoot.'/api-service/src/Json/PublicMarket.php'){
         http_response_code(503);header('Content-Type: application/json');echo '{"error":"published_market_unavailable"}';exit;
     }
-    if(empty($kgMarketReady)){http_response_code(503);header('Content-Type: application/json');echo '{"error":"market_storage_or_configuration_unavailable"}';exit;}
+    if(empty($kgMarketReady)){
+        http_response_code(503);header('Content-Type: application/json');
+        $kgError=['error'=>'market_storage_or_configuration_unavailable'];
+        if($kgPath==='/krishigo/api/v1/public-markets/status')$kgError['reason']=class_exists('KrishiGo\\Json\\MarketRuntime')?\KrishiGo\Json\MarketRuntime::failure():'runtime_payload_missing';
+        echo json_encode($kgError);exit;
+    }
     require_once $kgReader;
     \KrishiGo\Json\PublicMarket::dispatch($kgPath,$kgRoot,$kgPublic);
 }

@@ -28,6 +28,33 @@ REGISTRY = {
     "sugar-tenders": {"label": "ChiniMandi tenders", "mode": "manual-approved", "interval": 1800},
 }
 
+# Secondary providers use reviewed manual files only; no unverified API or scraping.
+TENDER_PROVIDERS={"chinimandi":"ChiniMandi tenders","ebuysugar":"eBuySugar tenders","webuysugar":"WeBuySugar tenders","sugarmart":"SugarMart tenders"}
+
+def provider_rows(rows,provider):
+    if provider not in TENDER_PROVIDERS:
+        raise ValueError("unknown tender provider")
+    if provider!="chinimandi":
+        if not os.getenv("KRISHIGO_TENDER_"+provider.upper()+"_RIGHTS_REFERENCE","").strip():
+            raise ValueError("provider authorization required")
+        for row in rows:
+            row["source"]=TENDER_PROVIDERS[provider]
+            row["feed"]=provider+"-"+row["feed"]
+    return rows
+
+def merge_tender_rows(old,new):
+    # Each provider/market has independent publication dates. Keep other providers
+    # and markets unchanged; never relabel an older quote as current.
+    def key(row): return (row["source"],row["market_id"])
+    latest={};prior={}
+    for row in new:latest[key(row)]=max(latest.get(key(row),""),row["report_date"])
+    for row in old:prior[key(row)]=max(prior.get(key(row),""),row["report_date"])
+    if any(day<prior.get(k,"") for k,day in latest.items()):
+        raise ValueError("older provider report")
+    out=new+[row for row in old if key(row) not in latest]
+    if len(out)>25000:raise ValueError("oversized tender snapshot")
+    return sorted(out,key=lambda row:(row["source"],row["market_id"],row["report_date"],row["grade"] or "",row["tender_id"] or ""))
+
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args):
         return None
@@ -298,7 +325,8 @@ def root_path():
 
 def stamp(): return dt.datetime.now(dt.timezone.utc).isoformat()
 
-def run(root,source,market=None,file=None,approve=False,scheduled=False):
+def run(root,source,market=None,file=None,approve=False,scheduled=False,provider='chinimandi'):
+    if provider!='chinimandi' and (source!='sugar-tenders' or file is None):raise ValueError('secondary provider requires reviewed tender file')
     key=partition(source,market)
     status=root/(key+".status.json")
     lock_path=root/(key+".lock")
@@ -321,7 +349,9 @@ def run(root,source,market=None,file=None,approve=False,scheduled=False):
                 else:
                     rows=normalize(fetch(source,market),source,market)
                     suffix="WHOLESALE" if source=="sugar-wholesale" else "TENDERS"
-                    if os.getenv("KRISHIGO_SUGAR_"+suffix+"_FORMAT","json")=="html" and (root/(key+".json")).exists():
+                    if source=="sugar-tenders" and (root/(key+".json")).exists():
+                        rows=merge_tender_rows(snapshot(root/(key+".json"),key)["records"],rows)
+                    elif os.getenv("KRISHIGO_SUGAR_"+suffix+"_FORMAT","json")=="html" and (root/(key+".json")).exists():
                         # Rolling reports omit mills/cities that did not publish today.
                         # Preserve previous valid observations and original dates per missing market.
                         old=snapshot(root/(key+".json"),key)["records"]
@@ -334,6 +364,9 @@ def run(root,source,market=None,file=None,approve=False,scheduled=False):
                         rows=sorted(rows,key=lambda r:(r["market_id"],r["report_date"],r["grade"] or "",r["tender_id"] or ""))
             else:
                 rows=normalize(manual(file,source),source,market)
+                if source=="sugar-tenders":
+                    rows=provider_rows(rows,provider)
+                    if (root/(key+".json")).exists():rows=merge_tender_rows(snapshot(root/(key+".json"),key)["records"],rows)
                 if not approve:
                     return {"status":"preview","count":len(rows),"sha256":digest(rows),"sample":rows[:5]}
                 # Operator approval is explicit and pinned to the preview hash.
@@ -352,6 +385,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--source",choices=list(REGISTRY),required=True)
     p.add_argument("--market")
+    p.add_argument("--provider",choices=list(TENDER_PROVIDERS),default="chinimandi",help="Reviewed manual tender provider")
     p.add_argument("--file",type=Path)
     p.add_argument("--approve",help="SHA256 from reviewed manual preview")
     p.add_argument("--scheduled",action="store_true")
@@ -360,7 +394,7 @@ def main():
         if os.getenv("KRISHIGO_MARKET_IMPORT")!="enabled": raise ValueError("disabled")
         if (a.file is None and a.approve) or (a.file is not None and a.scheduled): raise ValueError("invalid mode")
         os.umask(0o077)
-        print(json.dumps(run(root_path(),a.source,a.market,a.file,a.approve,a.scheduled),ensure_ascii=False))
+        print(json.dumps(run(root_path(),a.source,a.market,a.file,a.approve,a.scheduled,a.provider),ensure_ascii=False))
         return 0
     except Exception as e:
         print(json.dumps({"status":"failed","type":type(e).__name__}))

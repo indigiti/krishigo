@@ -69,6 +69,7 @@ class ConnectedRuntime(unittest.TestCase):
     self.assertFalse((private/'host-state').exists())
     (private/'market-state').chmod(0o755)
     self.assertEqual(request('/public-markets/latest')[0],503)
+    code,diagnosis=request('/public-markets/status');self.assertEqual(code,503);self.assertEqual(diagnosis['reason'],'storage_permissions_or_ownership')
     (private/'market-state').chmod(0o700)
     self.assertEqual(request('/auth/csrf')[0],503)
     spec=importlib.util.spec_from_file_location('provision_runtime',private/'api-service/bin/provision_runtime.py');module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
