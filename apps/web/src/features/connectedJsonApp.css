@@ -41,3 +41,7 @@
 /* Keep header controls and hero copy inside narrow viewports. */
 .kg-connected-content>*{min-width:0}.kg-top-actions{max-width:100%;flex-wrap:wrap}.kg-home-heading{flex-wrap:wrap}.kg-product-hero .hero-copy{min-width:0}.kg-product-hero .hero-buttons a{white-space:normal;text-align:center}.kg-connected-nav .brand-words{min-width:0}.kg-connected-content .workspace-form fieldset{min-width:0}
 @media(max-width:740px){.kg-connected-header .kg-top-actions{width:100%;justify-content:space-between}.kg-connected-header .kg-top-actions label{flex-basis:auto;order:0}.kg-product-hero .hero-copy h2{overflow-wrap:normal}.kg-connected-content .date-chip{white-space:normal}.kg-connected-content .kg-section-head{min-width:0}}
+
+/* The drawer's close control must be above its own overlay, not behind it. */
+.kg-drawer-controls{display:none}
+@media(max-width:900px){.kg-connected-nav.is-open .kg-drawer-controls{display:flex;position:sticky;top:0;z-index:2;align-items:center;justify-content:space-between;gap:12px;padding:6px 8px 10px;background:var(--panel);border-bottom:1px solid var(--line);font-weight:700;color:var(--text)}.kg-drawer-close{width:44px;height:44px;flex:0 0 44px;display:grid;place-items:center}.kg-connected-nav.is-open{overscroll-behavior:contain}}

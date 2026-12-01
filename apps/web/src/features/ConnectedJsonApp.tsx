@@ -40,6 +40,7 @@ function depth(id:number) { return id===1?'Source feed · configuration required
 export default function ConnectedJsonApp(){
  const [route,setRoute]=useState(currentRoute);
  const [open,setOpen]=useState(false);
+ useEffect(()=>{if(!open)return;const close=(e:KeyboardEvent)=>{if(e.key==='Escape')setOpen(false);};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close);},[open]);
  const [language,setLanguage]=useState<NavigationLanguage>('en');
  const [query,setQuery]=useState('');
  const [theme,setTheme]=useState<Theme>(initialTheme);
@@ -73,7 +74,8 @@ export default function ConnectedJsonApp(){
  const moduleLink=(id:number)=>{const m=registry.modules.find(m=>m.id===id)!;return link(m.key,name(m),icons[id-1]);};
  const today=weather?.days[0];
  return <div className={'kg-connected app-shell theme-'+theme}>
-  <aside className={'kg-connected-nav'+(open?' is-open':'')} aria-label="Main navigation">
+  <aside id="kg-main-navigation" className={'kg-connected-nav'+(open?' is-open':'')} aria-label="Main navigation">
+   <div className="kg-drawer-controls"><span>Navigation</span><button type="button" className="icon-button kg-drawer-close" aria-label="Close navigation" onClick={()=>setOpen(false)}><X size={22}/></button></div>
    <a href={href('home')} className="kg-connected-brand"><span className="brand-mark"><Sprout size={27}/></span><span className="brand-words"><strong>krishi<span>go</span></strong><small>GROW BETTER, EVERY DAY</small></span></a>
    <p className="kg-connected-nav-label">MAIN MENU</p><nav>{link('home','Overview',Home)}{primary.map(moduleLink)}{link('farm',labels.farm,NotebookPen)}<button type="button" className="kg-nav-discover" aria-expanded={allNav} onClick={()=>setAllNav(v=>!v)}><LayoutGrid size={19}/><span>All modules</span><ChevronDown size={15}/></button></nav>
    {allNav&&<nav aria-label="Additional modules">{registry.modules.filter(m=>!primary.includes(m.id)).map(m=>moduleLink(m.id))}</nav>}
@@ -83,9 +85,9 @@ export default function ConnectedJsonApp(){
    <a className="kg-side-promo" href={href('ai-farming-assistant')}><Sparkles size={23}/><small>FIELD INTELLIGENCE</small><strong>Every crop deserves better care.</strong><span>Explore farming knowledge <ArrowRight size={15}/></span></a>
    <a className="kg-profile-link" href={href('account')}><span className="header-avatar"><UserRound size={17}/></span><span><strong>{identity?.name??(preview?'Guest preview':'My account')}</strong><small>{identity?.role??'Sign in or register'}</small></span><ChevronRight size={16}/></a>
   </aside>
-  {open&&<button className="kg-connected-backdrop" aria-label="Close navigation" onClick={()=>setOpen(false)}/>}
+  {open&&<button className="kg-connected-backdrop" aria-label="Dismiss navigation overlay" tabIndex={-1} onClick={()=>setOpen(false)}/>}
   <div className="kg-connected-main">
-   <header className="kg-connected-header"><button className="icon-button kg-connected-menu" aria-label={open?'Close navigation':'Open navigation'} aria-expanded={open} onClick={()=>setOpen(v=>!v)}>{open?<X/>:<Menu/>}</button><div className="kg-breadcrumb"><span>Workspace</span><ChevronRight size={15}/><strong>{title}</strong></div>
+   <header className="kg-connected-header"><button className="icon-button kg-connected-menu" aria-label="Open navigation" aria-controls="kg-main-navigation" aria-expanded={open} disabled={open} onClick={()=>setOpen(true)}><Menu/></button><div className="kg-breadcrumb"><span>Workspace</span><ChevronRight size={15}/><strong>{title}</strong></div>
     <div className="kg-top-actions"><div className="kg-theme-switch" aria-label="Theme"><button aria-label="Forest theme" aria-pressed={theme==='forest'} onClick={()=>setTheme('forest')}><Leaf size={16}/><span>Forest</span></button><button aria-label="Sand theme" aria-pressed={theme==='sand'} onClick={()=>setTheme('sand')}><Sun size={16}/><span>Sand</span></button><button aria-label="Night theme" aria-pressed={theme==='night'} onClick={()=>setTheme('night')}><Moon size={16}/><span>Night</span></button></div><label><span>Language</span><select aria-label="Navigation language" value={language} onChange={e=>setLanguage(e.target.value as NavigationLanguage)}><option value="en">English</option><option value="mr">मराठी</option><option value="hi">हिन्दी</option></select></label><a className="icon-button" href={href('notifications')} aria-label="Review updates"><Bell size={18}/></a><a className="header-avatar" href={href('account')} aria-label="My account"><UserRound size={18}/></a></div>
    </header>
    <main className="kg-connected-content">

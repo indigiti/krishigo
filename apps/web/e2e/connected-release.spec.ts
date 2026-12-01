@@ -65,7 +65,14 @@ test('guest preview is a visual preference, not an account login',async({page})=
   await expect(page.getByRole('complementary',{name:'Main navigation'})).toBeVisible();
   await page.getByRole('button',{name:'All modules'}).click();
   await expect(page.getByRole('navigation',{name:'Additional modules'})).toBeVisible();
-  await page.getByRole('button',{name:'Close navigation'}).first().click();
+  const drawer=page.getByRole('complementary',{name:'Main navigation'});
+  await drawer.getByRole('button',{name:'Close navigation',exact:true}).click();
+  await expect(drawer).toBeHidden();
+  await expect(page.getByRole('button',{name:'Open navigation'})).toHaveAttribute('aria-expanded','false');
+  await page.getByRole('button',{name:'Open navigation'}).click();
+  await expect(drawer).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
  }
  await page.getByRole('button',{name:'Night theme'}).click();
  await expect(page.locator('.kg-connected')).toHaveClass(/theme-night/);
