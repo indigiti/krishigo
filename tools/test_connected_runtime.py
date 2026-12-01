@@ -53,6 +53,13 @@ class ConnectedRuntime(unittest.TestCase):
     self.assertEqual(request('/admin/service-readiness')[0],401)
     code,report=request('/public-markets/latest');self.assertEqual(code,200);self.assertEqual(report['data']['records'],[])
     self.assertEqual(request('/public-markets/mandis/invalid/rates')[0],404)
+    # Only the published allowlisted fields may leave private storage.
+    markets=private/'host-state/markets'
+    row={'market_id':'main-market-yard','market':'CI Market','commodity':'CI Onion','unit':'kg','report_date':'2025-01-01','min':10,'max':20,'price':15,'price_type':'average','source':'Pune APMC','private_test_field':'must not leak'}
+    (markets/'pune.json').write_text(json.dumps({'schema':1,'partition':'pune','records':[row]}))
+    code,report=request('/public-markets/latest');self.assertEqual(code,200)
+    self.assertEqual(report['data']['records'][0]['average'],15)
+    self.assertNotIn('private_test_field',report['data']['records'][0])
     code,login=request('/auth/login',{'username':'ci-admin','password':password},csrf['csrf_token']);self.assertEqual(code,200)
     code,health=request('/admin/service-readiness');self.assertEqual(code,200)
     self.assertTrue(next(x for x in health['services'] if x['name']=='Marketplace trade')['configured'])

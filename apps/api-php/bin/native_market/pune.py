@@ -165,7 +165,7 @@ def parse_rate_table(body: str, market: dict, date: str) -> list[dict]:
     for table in parser.tables:
         valid = []
         for row in table:
-            if len(row) != 6:
+            if len(row) < 6:
                 continue
             arrival, min_p, max_p, avg_p = [parse_number(row[i]) for i in range(2, 6)]
             if avg_p is None or min_p is None or max_p is None or not all(math.isfinite(x) for x in (min_p,max_p,avg_p)) or not 0<=min_p<=avg_p<=max_p or not clean_text(row[1]):

@@ -8,9 +8,9 @@ from pathlib import Path
 import sys
 import market_import as core
 
-def configured():
+def configured(national_only=False):
+    if national_only:return [("national","national",None)] if os.getenv("KRISHIGO_OGD_API_KEY","").strip() else []
     sources=[("pune","pune",None)]
-    if os.getenv("KRISHIGO_OGD_API_KEY","").strip():sources.append(("national","national",None))
     for key in ("sugar-wholesale","sugar-tenders"):
         try:core.sugar_url(key)
         except ValueError:continue
@@ -29,19 +29,19 @@ def due(root,entry,now):
     key,source,_=entry
     d,last=state(root,key)
     from native_market import pune
-    interval=3600 if d.get("status")=="failed" else (max(60,pune.interval()//len(pune.CONFIG["markets"])) if source=="pune" else core.REGISTRY[source]["interval"])
+    interval=(60 if d.get("status")=="failed" else max(60,pune.interval()//len(pune.CONFIG["markets"]))) if source=="pune" else (3600 if d.get("status")=="failed" else core.REGISTRY[source]["interval"])
     if not (root/("national-directory.json" if source=="national" else key+".json")).is_file() and d.get("status")!="failed":interval=60
     return last+interval<=now,last
 
-def tick(root, runner=core.run, now=None):
+def tick(root, runner=core.run, now=None,national_only=False):
     now=now if now is not None else dt.datetime.now(dt.timezone.utc).timestamp()
-    lock=root/"sync-worker.lock"
+    lock=root/("national-worker.lock" if national_only else "sync-worker.lock")
     if lock.is_symlink():raise ValueError("unsafe worker lock")
     with lock.open("a") as fp:
         try:fcntl.flock(fp,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except BlockingIOError:return {"status":"busy"}
-        heartbeat=root/"sync-heartbeat.json"
-        sources=configured()
+        heartbeat=root/("national-heartbeat.json" if national_only else "sync-heartbeat.json")
+        sources=configured(national_only)
         info={"schema":1,"heartbeat_at":core.stamp(),"status":"running","configured":[x[0] for x in sources],"results":{}}
         core.atomic(heartbeat,info)
         candidates=[]
@@ -84,7 +84,11 @@ def main():
             os.environ.setdefault("KRISHIGO_MARKET_SYNC","enabled")
         if os.getenv("KRISHIGO_MARKET_IMPORT")!="enabled" or os.getenv("KRISHIGO_MARKET_SYNC")!="enabled":raise ValueError("disabled")
         os.umask(0o077)
-        result=tick(core.root_path())
+        import argparse
+        parser=argparse.ArgumentParser(description=__doc__)
+        parser.add_argument("--national-only",action="store_true")
+        args=parser.parse_args()
+        result=tick(core.root_path(),national_only=args.national_only)
         print(json.dumps(result))
         return 1 if result.get("status")=="degraded" else 0
     except Exception as e:

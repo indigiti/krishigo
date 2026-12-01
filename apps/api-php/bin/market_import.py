@@ -290,7 +290,7 @@ def run(root,source,market=None,file=None,approve=False,scheduled=False):
             elapsed=(dt.datetime.now(dt.timezone.utc)-dt.datetime.fromisoformat(prev["attempted_at"])).total_seconds()
             interval=60 if source=="pune" else REGISTRY[source]["interval"] or 3600
             if (root/(key+".json")).is_file() or prev["status"]=="failed":
-                if elapsed<(3600 if prev["status"]=="failed" else interval):
+                if elapsed<(60 if source=="pune" else 3600 if prev["status"]=="failed" else interval):
                     return {"status":"not_due"}
             elif elapsed<60:
                 return {"status":"not_due"}
