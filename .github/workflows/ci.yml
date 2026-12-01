@@ -154,6 +154,8 @@ jobs:
         run: php -l apps/api-php/src/Json/LiveMandi.php && php -l apps/api-php/public/index.php && php apps/api-php/tests/live_mandi_test.php
       - name: Exercise JSON repository, journal, identity and farm ownership
         run: php -l apps/api-php/src/Json/FarmWorkspace.php && php apps/api-php/tests/json_foundations_test.php
+      - name: Exercise offline JSON backup and checksum restore
+        run: python3 tools/test_json_runtime_backup.py -v
       - name: Exercise PHP HTTP contracts
         run: python3 apps/api-php/tests/integration.py -v && python3 apps/api-php/tests/test_mode_boundary.py -v && python3 apps/api-php/tests/json_modules_integration.py -v && python3 apps/api-php/tests/json_workflows_integration.py -v && python3 apps/api-php/tests/json_store_concurrency.py -v && python3 apps/api-php/tests/inputs_integration.py -v
       - name: Synthetic local PHP latency baseline (not Cloudways RUM)

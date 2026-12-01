@@ -74,6 +74,7 @@ function kg_stage_accounts(): ?array {
        !array_is_list($doc['accounts'])||count($doc['accounts'])>500)throw new RuntimeException('accounts_unavailable');
     $out=[];
     foreach($doc['accounts'] as $row){
+        if(!is_array($row))throw new RuntimeException('accounts_unavailable');
         $name=$row['username']??null;$hash=$row['password_hash']??null;$role=$row['role']??null;
         if(!is_string($name)||!preg_match('/^[a-z][a-z0-9_.-]{2,79}$/D',$name)||isset($out[$name])||
            !is_string($hash)||!in_array(password_get_info($hash)['algoName'],['bcrypt','argon2i','argon2id'],true)||
