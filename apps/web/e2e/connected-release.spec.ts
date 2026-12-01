@@ -52,10 +52,21 @@ test('guest preview is a visual preference, not an account login',async({page})=
  await expect(page.getByRole('button',{name:'Continue as guest'})).toBeDisabled();
  await page.getByRole('checkbox',{name:'Temporarily skip login (guest preview)'}).check();
  await page.getByRole('button',{name:'Continue as guest'}).click();
- await expect(page).toHaveURL(/\\/krishigo\\/$/);
+ await expect(page).toHaveURL(url=>url.pathname==='/krishigo/'&&!url.hash);
  await expect(page.getByRole('heading',{name:'Your agricultural workspace'})).toBeVisible();
  await expect(page.getByRole('note')).toContainText('Guest preview');
  await expect(page.locator('.kg-product-hero')).toBeVisible();
+ await expect(page.getByRole('link',{name:'Explore mandi prices'})).toHaveAttribute('href','/krishigo/mandi/');
+ await expect(page.locator('.kg-market-preview')).toContainText('No source report available');
+ await expect(page.locator('.kg-connected-nav').getByText('Administration',{exact:true})).toHaveCount(0);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
+ if((page.viewportSize()?.width??1440)<=900){
+  await page.getByRole('button',{name:'Open navigation'}).click();
+  await expect(page.getByRole('complementary',{name:'Main navigation'})).toBeVisible();
+  await page.getByRole('button',{name:'All modules'}).click();
+  await expect(page.getByRole('navigation',{name:'Additional modules'})).toBeVisible();
+  await page.getByRole('button',{name:'Close navigation'}).first().click();
+ }
  await page.getByRole('button',{name:'Night theme'}).click();
  await expect(page.locator('.kg-connected')).toHaveClass(/theme-night/);
  await page.reload();

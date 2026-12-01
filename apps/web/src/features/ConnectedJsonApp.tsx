@@ -48,6 +48,7 @@ export default function ConnectedJsonApp(){
  const [allNav,setAllNav]=useState(false);
  const [preview,setPreview]=useState(initialPreview);
  const [retry,setRetry]=useState(0);
+ const [accountRetry,setAccountRetry]=useState(0);
  const [market,setMarket]=useState<Awaited<ReturnType<typeof api.marketRates>>|null>(null);
  const [marketState,setMarketState]=useState<'checking'|'ready'|'unavailable'>('checking');
  const [weather,setWeather]=useState<Awaited<ReturnType<typeof api.weatherForecast>>|null>(null);
@@ -88,7 +89,7 @@ export default function ConnectedJsonApp(){
     <div className="kg-top-actions"><div className="kg-theme-switch" aria-label="Theme"><button aria-label="Forest theme" aria-pressed={theme==='forest'} onClick={()=>setTheme('forest')}><Leaf size={16}/><span>Forest</span></button><button aria-label="Sand theme" aria-pressed={theme==='sand'} onClick={()=>setTheme('sand')}><Sun size={16}/><span>Sand</span></button><button aria-label="Night theme" aria-pressed={theme==='night'} onClick={()=>setTheme('night')}><Moon size={16}/><span>Night</span></button></div><label><span>Language</span><select aria-label="Navigation language" value={language} onChange={e=>setLanguage(e.target.value as NavigationLanguage)}><option value="en">English</option><option value="mr">मराठी</option><option value="hi">हिन्दी</option></select></label><a className="icon-button" href={href('notifications')} aria-label="Review updates"><Bell size={18}/></a><a className="header-avatar" href={href('account')} aria-label="My account"><UserRound size={18}/></a></div>
    </header>
    <main className="kg-connected-content">
-    {connection==='unavailable'&&<div className="kg-connection-alert" role="status"><ShieldCheck size={20}/><div><strong>Live services are not connected</strong><p>You can browse the interface. Account and data services require server activation.</p></div><button className="btn btn-soft" onClick={()=>setRetry(v=>v+1)}><RefreshCw size={15}/> Retry</button></div>}
+    {connection==='unavailable'&&<div className="kg-connection-alert" role="status"><ShieldCheck size={20}/><div><strong>Live services are not connected</strong><p>You can browse the interface. Account and data services require server activation.</p></div><button className="btn btn-soft" onClick={()=>{setRetry(v=>v+1);setAccountRetry(v=>v+1);}}><RefreshCw size={15}/> Retry</button></div>}
     {preview&&!identity&&<div className="kg-preview-bar" role="note"><span><strong>Guest preview</strong> · Read-only interface review. Private data and actions require sign-in.</span><button type="button" className="btn btn-soft" onClick={()=>changePreview(false)}>Exit preview</button></div>}
     <RouteBoundary key={route}><Suspense fallback={<p role="status">Loading workspace…</p>}>
     {route==='home'&&<>
@@ -108,7 +109,7 @@ export default function ConnectedJsonApp(){
     {route==='not-found'&&<section><h1>Page not found</h1><a href={href('home')}>Return to KrishiGo</a></section>}
     {route==='media'&&<Media/>}
     {['personal-search','notifications','farm-activity'].includes(route)&&<Personal mode={route as 'personal-search'|'notifications'|'farm-activity'}/>}
-    {(route==='account'||route==='account-admin')&&<Account admin={route==='account-admin'} onPreview={()=>{changePreview(true);navigate('home');}} onIdentityChange={()=>setRetry(v=>v+1)}/>}
+    {(route==='account'||route==='account-admin')&&<Account key={accountRetry} admin={route==='account-admin'} onPreview={()=>{changePreview(true);navigate('home');}} onIdentityChange={()=>setRetry(v=>v+1)}/>}
     {route==='farm'&&<Farm/>}
     {route==='mandi-pune'&&<Operations key={route} initialTab="market" initialPartition="pune"/>}
     {route==='mandi-india'&&<Mandi/>}
