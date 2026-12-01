@@ -11,7 +11,7 @@ import shutil
 import stat
 import tempfile
 
-DATA = re.compile(r'^(?:workflow-(?:marketplace|buyers|community|plant|services|editorial|farm-fields|farm-activity|module-(?:[1-9]|1[0-9]|2[0-5])|input-(?:products|sources|soil|applications|plans|suppliers|offers|enquiries|ocr|regulatory|recalls|expert|watches))-(?:state|last-good|journal)\.json|workflow-(?:marketplace|buyers|community|plant|services|editorial|farm-fields|farm-activity|module-(?:[1-9]|1[0-9]|2[0-5])|input-(?:products|sources|soil|applications|plans|suppliers|offers|enquiries|ocr|regulatory|recalls|expert|watches))\.initialized|modules-(?:state|last-good|previous)\.json|modules\.initialized|safe-jobs-(?:state|last-good)\.json|safe-jobs\.initialized|trade-ledger\.json|trade-ledger\.initialized)$')
+DATA = re.compile(r'^(?:workflow-(?:marketplace|buyers|community|plant|services|editorial|farm-fields|farm-activity|source-(?:news|knowledge|schemes|learning)|module-(?:[1-9]|1[0-9]|2[0-5])|input-(?:products|sources|soil|applications|plans|suppliers|offers|enquiries|ocr|regulatory|recalls|expert|watches))-(?:state|last-good|journal)\.json|workflow-(?:marketplace|buyers|community|plant|services|editorial|farm-fields|farm-activity|source-(?:news|knowledge|schemes|learning)|module-(?:[1-9]|1[0-9]|2[0-5])|input-(?:products|sources|soil|applications|plans|suppliers|offers|enquiries|ocr|regulatory|recalls|expert|watches))\.initialized|modules-(?:state|last-good|previous)\.json|modules\.initialized|safe-jobs-(?:state|last-good)\.json|safe-jobs\.initialized|trade-ledger\.json|trade-ledger\.initialized)$')
 MAX_BYTES = 2_000_000
 MAX_FILES = 256
 

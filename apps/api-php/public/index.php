@@ -40,6 +40,12 @@ if ($path === '/api/v1/mandi/daily' && kg_env('KRISHIGO_API_MODE') !== 'producti
     \KrishiGo\Json\LiveMandi::dispatch($method, $_GET);
 }
 
+// Source-attributed editorial content; separate from sample news and guides.
+if (str_starts_with($path,'/api/v1/content-library/')) {
+    require_once dirname(__DIR__).'/src/Json/EditorialContent.php';
+    \KrishiGo\Json\EditorialContent::dispatch($method,$path);
+}
+
 // User-entered offers and nonbinding enquiries, separate from demo data.
 if (str_starts_with($path,'/api/v1/trade/')) {
     require_once dirname(__DIR__).'/src/Json/TradeApi.php';

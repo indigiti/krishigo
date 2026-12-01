@@ -7,6 +7,7 @@ import {moduleName,navCopy,type NavigationLanguage} from './connectedNavigation'
 import {href,currentRoute,navigate,canonicalize} from './urlEngine';
 import RouteBoundary from './RouteBoundary';
 
+const Content = lazy(() => import('./EditorialWorkspace'));
 const Trade = lazy(() => import('./TradeWorkspace'));
 const Personal = lazy(() => import('./PersonalWorkspace'));
 const Account = lazy(() => import('./AccountWorkspace'));
@@ -18,8 +19,9 @@ const Operations = lazy(() => import('./JsonOperations'));
 const Controls = lazy(() => import('./SharedModuleControlPanel'));
 const Drafts = lazy(() => import('./ConnectedModuleDrafts'));
 const domains: Partial<Record<number,DemoDomain>> = {2:'marketplace',3:'buyers',4:'community',5:'editorial',13:'services',21:'plant'};
-const core = [1,2,3,4,5,11,13,21];
-function depth(id:number) { return id===1?'Source feed · configuration required':id===2||id===3?'User-entered offers · approval required':core.includes(id)?'Protected pilot workflow':'Private draft only'; }
+const core = [1,2,3,4,5,7,8,11,13,16,21];
+const contentKinds={5:'news',7:'knowledge',8:'schemes',16:'learning'} as const;
+function depth(id:number) { return id===1?'Source feed · configuration required':id===2||id===3?'User-entered offers · approval required':id in contentKinds?'Source-attributed editorial library':core.includes(id)?'Protected pilot workflow':'Private draft only'; }
 
 /** Separate release entry point: no fixture-backed dashboard, examples or memory workflows. */
 export default function ConnectedJsonApp(){
@@ -71,7 +73,7 @@ export default function ConnectedJsonApp(){
     {route==='operations'&&<Operations/>}
     {route==='admin'&&<Controls/>}
     {mod&&<section key={mod.key}><p className="kg-connected-depth">{depth(mod.id)}</p>
-      {mod.id===1?<><nav aria-label="Mandi sources"><a href={href('mandi-pune')}>Pune APMC</a> · <a href={href('mandi-india')}>National mandi rates</a></nav><Mandi/></>:mod.id===2||mod.id===3?<Trade/>:mod.id===11?<Inputs/>:domain?<Domain domain={domain}/>:<><h1>{mod.name}</h1><p>Private planning only. The operational service is not connected.</p><Drafts moduleId={mod.id}/></>}
+      {mod.id===1?<><nav aria-label="Mandi sources"><a href={href('mandi-pune')}>Pune APMC</a> · <a href={href('mandi-india')}>National mandi rates</a></nav><Mandi/></>:mod.id===2||mod.id===3?<Trade/>:mod.id in contentKinds?<Content kind={contentKinds[mod.id as keyof typeof contentKinds]}/>:mod.id===11?<Inputs/>:domain?<Domain domain={domain}/>:<><h1>{mod.name}</h1><p>Private planning only. The operational service is not connected.</p><Drafts moduleId={mod.id}/></>}
     </section>}
     </Suspense></RouteBoundary>
    </main>

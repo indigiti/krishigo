@@ -29,7 +29,8 @@ class PilotHTTP(unittest.TestCase):
   cls.roster={'schema':1,'accounts':[
    {'username':'pilot-admin','password_hash':PWD_HASH,'role':'admin','active':True},
    {'username':'pilot-farmer','password_hash':PWD_HASH,'role':'farmer','active':True},
-   {'username':'pilot-buyer','password_hash':PWD_HASH,'role':'buyer','active':True}]}
+   {'username':'pilot-buyer','password_hash':PWD_HASH,'role':'buyer','active':True},
+   {'username':'pilot-editor','password_hash':PWD_HASH,'role':'editor','active':True}]}
   cls.accounts.write_text(json.dumps(cls.roster));cls.accounts.chmod(0o600)
   sock=socket.socket();sock.bind(('127.0.0.1',0));cls.port=sock.getsockname()[1];sock.close()
   cls.base='http://127.0.0.1:'+str(cls.port)
@@ -41,6 +42,7 @@ class PilotHTTP(unittest.TestCase):
    KRISHIGO_CONNECTED_RELEASE='enabled',
    KRISHIGO_JSON_REGISTRATION='enabled',
    KRISHIGO_JSON_TRADE='enabled',
+   KRISHIGO_JSON_EDITORIAL='enabled',
    KRISHIGO_STAGE_ACCOUNTS_FILE=str(cls.accounts),
    KRISHIGO_STAGE_USERNAME='pilot-admin',
    KRISHIGO_STAGE_PASSWORD_HASH=PWD_HASH,
@@ -163,4 +165,16 @@ class PilotHTTP(unittest.TestCase):
   code,rows=self.request('GET','/trade/enquiries');self.assertEqual(code,200);self.assertEqual(rows['total'],1)
   code,reply=self.request('POST','/trade/enquiries/'+enquiry+'/decision',{'decision':'respond','revision':1,'response':'Test reply'},token,'trade-test-key-response-01')
   self.assertEqual(code,200);self.assertEqual(reply['item']['status'],'responded')
+ def test_source_content_two_person_review(self):
+  editor=self.sign_in('pilot-editor')
+  fields={'title':'Test source item','summary':'Test-only summary','source_url':'https://example.org/report','source_date':'2025-01-01'}
+  code,new=self.request('POST','/content-library/news',fields,editor,'content-test-key-0001');self.assertEqual(code,201)
+  guid=new['item']['guid']
+  code,_=self.request('POST','/content-library/news/'+guid+'/review',{'decision':'approve','reason':'Reviewed source test'},editor);self.assertEqual(code,403)
+  self.sign_in('pilot-buyer')
+  code,rows=self.request('GET','/content-library/news');self.assertEqual(code,200);self.assertEqual(rows['total'],0)
+  admin=self.sign_in('pilot-admin')
+  code,_=self.request('POST','/content-library/news/'+guid+'/review',{'decision':'approve','reason':'Reviewed source test'},admin);self.assertEqual(code,200)
+  self.sign_in('pilot-buyer')
+  code,rows=self.request('GET','/content-library/news');self.assertEqual(code,200);self.assertEqual(rows['total'],1);self.assertEqual(rows['items'][0]['status'],'published');self.assertNotIn('owner',rows['items'][0])
 if __name__=='__main__':unittest.main()

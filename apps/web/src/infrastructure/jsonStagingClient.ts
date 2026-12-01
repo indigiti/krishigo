@@ -10,6 +10,8 @@ export const domainFields: Record<DemoDomain, Array<{key:string;label:string;kin
 };
 export type ModuleDraftField={key:string;label:string;type:'text'|'integer'|'date'|'enum'|'https_url';max?:number;options?:string[];example:string|number};
 export type ModuleDraftSchema={schema:1;module_id:number;staging_only:true;delivery_enabled:false;purpose:string;roles:string[];fields:ModuleDraftField[]};
+export type ContentRecord={guid:string;status:string;created_at:string;fields:{title:string;summary:string;source_url:string;source_date:string}};
+export type ContentKind='news'|'knowledge'|'schemes'|'learning';
 export type TradeOffer={guid:string;status:string;crop:string;district:string;grade:string;quantity_kg:number;price_paise_kg:number;revision:number;is_owner?:boolean;created_at:string};
 export type TradeEnquiry={guid:string;offer_guid:string;quantity_kg:number;message:string;response?:string;status:string;revision:number;direction:'sent'|'received';crop:string;created_at:string};
 export type AccountProfile={username:string;guid:string|null;display_name:string;district:string;language:string;role:string;active:boolean;verified_identity:false};
@@ -35,6 +37,9 @@ export class JsonStagingClient {
  async commodityRates(exchange:string,commodity:string,date:string,offset:number){return this.call<{status:string;count:number;trade_date?:string;report_age_days?:number;items:Array<{commodity:string;symbol:string;contract_id:string;expiry:string;currency:string;quote_unit:string;open:number|null;high:number|null;low:number|null;close:number|null;settlement:number|null;volume:number|null;open_interest:number|null}>}>('GET','/staging/commodities/rates?'+new URLSearchParams({exchange,commodity,date:date||'latest',offset:String(offset)}));}
  async marketRates(partition:string,offset=0){return this.call<{status:string;count:number;imported_at?:string;items:Array<{commodity:string;market:string;price:number;min:number;max:number;unit:string;price_type:string;report_date:string;stale:boolean;source:string;grade?:string;tax_basis?:string;tender_id?:string;payment_date?:string;lifting_date?:string}>}>('GET','/staging/market-data/rates?'+new URLSearchParams({partition,offset:String(offset)}));}
  async marketStatus(partition:string){return this.call<{sources:Record<string,{status:string;attempted_at:string|null;count:number|null}>}>('GET','/staging/market-data/status?'+new URLSearchParams({partition}));}
+ async contentList(kind:ContentKind,scope:string,page=1){return this.call<{items:ContentRecord[];total?:number;page?:number;limit?:number}>('GET','/content-library/'+kind+'?'+new URLSearchParams({scope,page:String(page)}));}
+ async contentCreate(kind:ContentKind,body:Record<string,unknown>,key:string){return this.call('POST','/content-library/'+kind,body,key);}
+ async contentReview(kind:ContentKind,id:string,decision:string,reason:string){return this.call('POST','/content-library/'+kind+'/'+id+'/review',{decision,reason});}
  async tradeOffers(scope:string,page=1,q=''){return this.call<{items:TradeOffer[];total:number;page:number;limit:number}>('GET','/trade/offers?'+new URLSearchParams({scope,page:String(page),q}));}
  async tradeEnquiries(page=1){return this.call<{items:TradeEnquiry[];total:number;page:number;limit:number}>('GET','/trade/enquiries?page='+page);}
  async tradeCreate(kind:'offers'|'enquiries',body:Record<string,unknown>,key:string){return this.call('POST','/trade/'+kind,body,key);}

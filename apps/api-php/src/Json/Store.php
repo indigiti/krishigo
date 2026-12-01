@@ -14,7 +14,7 @@ require_once __DIR__.'/RecordGuid.php';
 final class Store implements WorkflowRepository {
     private const DOMAINS = ['marketplace','buyers','community','plant','services','editorial'];
     // Isolated module-11 repositories. Existing workflow health and domain routes stay unchanged.
-    private const INPUT_DOMAINS = ['input-products','input-sources','input-soil','input-applications','input-plans','input-suppliers','input-offers','input-enquiries','input-ocr','input-regulatory','input-recalls','input-expert','input-watches','farm-fields','farm-activity'];
+    private const INPUT_DOMAINS = ['input-products','input-sources','input-soil','input-applications','input-plans','input-suppliers','input-offers','input-enquiries','input-ocr','input-regulatory','input-recalls','input-expert','input-watches','farm-fields','farm-activity','source-news','source-knowledge','source-schemes','source-learning'];
     private string $directory;
 
     public function __construct(string $directory) {
@@ -219,6 +219,7 @@ final class Store implements WorkflowRepository {
             foreach ($doc['records'] as &$record) {
                 if (!RecordGuid::matches($record,$id)) continue;
                 if ($record['status'] !== 'pending-demo') throw new RuntimeException('ALREADY_REVIEWED');
+                if (str_starts_with($domain,'source-') && ($reviewer===null || hash_equals($record['owner'],$reviewer))) throw new RuntimeException('SELF_REVIEW_FORBIDDEN');
                 $record['status'] = $decision === 'approve' ? 'reviewed-demo' : 'rejected-demo';
                 if ($reviewer !== null && $reason !== null) {
                     if (strlen($reviewer)>100 || strlen($reason)>300) throw new RuntimeException('FIELD_INVALID');
@@ -256,6 +257,16 @@ final class Store implements WorkflowRepository {
             $total=count($items);
             return ['items'=>array_map(self::visible(...),array_slice(array_reverse($items),($page-1)*$limit,$limit)),
                     'page'=>$page,'limit'=>$limit,'total'=>$total,'recovered'=>$state['recovered']];
+        });
+    }
+
+    /** Paginated reviewed collection, never pending records. */
+    public function reviewedPage(string $domain,int $page,int $limit): array {
+        if($page<1||$page>500||$limit<1||$limit>50)throw new RuntimeException('FIELD_INVALID');
+        return $this->synchronized($domain,function(array $state)use($page,$limit){
+            $items=array_values(array_filter($state['doc']['records'],fn($r)=>$r['status']==='reviewed-demo'));
+            return ['items'=>array_map(self::visible(...),array_slice(array_reverse($items),($page-1)*$limit,$limit)),
+                    'page'=>$page,'limit'=>$limit,'total'=>count($items)];
         });
     }
 
