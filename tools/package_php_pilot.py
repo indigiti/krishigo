@@ -171,7 +171,12 @@ if(is_string($kgPath)&&str_starts_with($kgPath,'/krishigo/api/v1/public-markets/
     if($kgReader!==$kgRoot.'/api-service/src/Json/PublicMarket.php'){
         http_response_code(503);header('Content-Type: application/json');echo '{"error":"published_market_unavailable"}';exit;
     }
-    if(empty($kgMarketReady)){http_response_code(503);header('Content-Type: application/json');echo '{"error":"market_storage_or_configuration_unavailable"}';exit;}
+    if(empty($kgMarketReady)){
+        http_response_code(503);header('Content-Type: application/json');
+        $kgError=['error'=>'market_storage_or_configuration_unavailable'];
+        if($kgPath==='/krishigo/api/v1/public-markets/status')$kgError['reason']=class_exists('KrishiGo\\Json\\MarketRuntime')?\KrishiGo\Json\MarketRuntime::failure():'runtime_payload_missing';
+        echo json_encode($kgError);exit;
+    }
     require_once $kgReader;
     \KrishiGo\Json\PublicMarket::dispatch($kgPath,$kgRoot,$kgPublic);
 }
