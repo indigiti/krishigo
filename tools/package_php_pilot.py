@@ -85,6 +85,7 @@ $kgCandidate = is_string($kgRootEnv) && $kgRootEnv !== '' ? $kgRootEnv :
     ($kgPublic!==false&&basename($kgPublic)==='public_html'?dirname($kgPublic).'/private_html/krishigo':''));
 
 $kgRoot = $kgCandidate !== '' ? realpath($kgCandidate) : false;
+if($kgRoot!==false&&$kgInstalledWeb!==false&&basename($kgInstalledWeb)==='public_html'&&($kgRoot===$kgInstalledWeb||str_starts_with($kgRoot,$kgInstalledWeb.'/')||str_starts_with($kgInstalledWeb,$kgRoot.'/')))$kgRoot=false;
 if ($kgRoot !== false && $kgPublic !== false && $kgRoot !== $kgPublic &&
     !str_starts_with($kgRoot, $kgPublic.DIRECTORY_SEPARATOR) &&
     !str_starts_with($kgPublic, $kgRoot.DIRECTORY_SEPARATOR) &&
@@ -98,12 +99,13 @@ if ($kgRoot !== false && $kgPublic !== false && $kgRoot !== $kgPublic &&
     $kgSafeFile = static function(string $p,int $max):bool {
         return is_file($p) && !is_link($p) && realpath($p)===$p && (fileperms($p)&0077)===0 && filesize($p)<=$max;
     };
+    $kgMarketReady=false;
     // Independent market storage; existing account settings are not touched.
     $kgMarketRuntime=realpath($kgRoot.'/api-service/src/Json/MarketRuntime.php');
     if($kgMarketRuntime===$kgRoot.'/api-service/src/Json/MarketRuntime.php'){
         require_once $kgMarketRuntime;
         $kgRequestPath=parse_url((string)($_SERVER['REQUEST_URI']??''),PHP_URL_PATH);
-        \KrishiGo\Json\MarketRuntime::configure($kgRoot,$kgPublic,is_string($kgRequestPath)&&(str_starts_with($kgRequestPath,'/krishigo/api/v1/public-markets/')||str_starts_with($kgRequestPath,'/krishigo/api/v1/staging/commodities/')||str_starts_with($kgRequestPath,'/krishigo/api/v1/staging/market-data/')));
+        $kgMarketReady=\KrishiGo\Json\MarketRuntime::configure($kgRoot,$kgPublic,is_string($kgRequestPath)&&(str_starts_with($kgRequestPath,'/krishigo/api/v1/public-markets/')||str_starts_with($kgRequestPath,'/krishigo/api/v1/staging/commodities/')||str_starts_with($kgRequestPath,'/krishigo/api/v1/staging/market-data/')));
     }
     if (function_exists('putenv') && $kgSafeDir($kgState) && $kgSafeDir($kgState.'/json') && $kgSafeFile($kgMarker,4096) && $kgSafeFile($kgAccounts,262144)) {
         try {
@@ -133,6 +135,26 @@ if ($kgRoot !== false && $kgPublic !== false && $kgRoot !== $kgPublic &&
 }
 // Public routes remain read-only and separate from the authentication bootstrap.
 $kgPath=parse_url((string)($_SERVER['REQUEST_URI']??''),PHP_URL_PATH);
+$kgLicensedRoutes=['/krishigo/api/v1/staging/market-data/rates'=>'MarketData','/krishigo/api/v1/staging/commodities/registry'=>'CommodityData','/krishigo/api/v1/staging/commodities/rates'=>'CommodityData'];
+if(is_string($kgPath)&&isset($kgLicensedRoutes[$kgPath])&&($_SERVER['REQUEST_METHOD']??'')==='GET'){
+    $kgRegistryOnly=$kgPath==='/krishigo/api/v1/staging/commodities/registry';
+    $kgPublicLicensed=getenv('KRISHIGO_PUBLIC_LICENSED_MARKETS')==='enabled';
+    // Existing protected reads remain available to authenticated users when public sharing is off.
+    if($kgRegistryOnly||$kgPublicLicensed){
+        if($kgRoot===false||$kgPublic===false||$kgRoot===$kgPublic||str_starts_with($kgRoot,$kgPublic.'/')||str_starts_with($kgPublic,$kgRoot.'/')||($kgInstalledWeb!==false&&str_starts_with($kgRoot,$kgInstalledWeb.'/'))){
+            http_response_code(503);header('Content-Type: application/json');echo '{"error":"private_runtime_unavailable"}';exit;
+        }
+        $kgClass=$kgLicensedRoutes[$kgPath];$kgFile=$kgRoot.'/api-service/src/Json/'.$kgClass.'.php';
+        $kgCore=$kgRoot.'/api-service/src/Core.php';$kgRegistry=$kgRoot.'/api-service/src/Modules/Registry.php';
+        if(realpath($kgFile)!==$kgFile||realpath($kgCore)!==$kgCore||realpath($kgRegistry)!==$kgRegistry){http_response_code(503);header('Content-Type: application/json');echo '{"error":"private_router_unavailable"}';exit;}
+        require_once $kgCore;require_once $kgRegistry;require_once $kgFile;
+        $kgClass='KrishiGo\\Json\\'.$kgClass;
+        $kgClass::dispatch('GET',substr($kgPath,strlen('/krishigo')));
+    }
+    if(getenv('KRISHIGO_API_MODE')!=='staging'||getenv('KRISHIGO_STAGE_AUTH')!=='enabled'||getenv('KRISHIGO_JSON_WORKFLOWS')!=='enabled'){
+        http_response_code(503);header('Content-Type: application/json');echo '{"error":"licensed_market_not_configured"}';exit;
+    }
+}
 if(is_string($kgPath)&&str_starts_with($kgPath,'/krishigo/api/v1/public-weather/')){
     $kgWeather=$kgRoot!==false?realpath($kgRoot.'/api-service/src/Json/PublicWeather.php'):false;
     if($kgPublic===false||$kgWeather===false||$kgWeather!==$kgRoot.'/api-service/src/Json/PublicWeather.php'||$kgRoot===$kgPublic||str_starts_with($kgRoot,$kgPublic.'/')||str_starts_with($kgPublic,$kgRoot.'/')){
@@ -143,12 +165,13 @@ if(is_string($kgPath)&&str_starts_with($kgPath,'/krishigo/api/v1/public-weather/
 }
 if(is_string($kgPath)&&str_starts_with($kgPath,'/krishigo/api/v1/public-markets/')){
     if($kgRoot===false||$kgPublic===false||$kgRoot===$kgPublic||str_starts_with($kgRoot,$kgPublic.DIRECTORY_SEPARATOR)||str_starts_with($kgPublic,$kgRoot.DIRECTORY_SEPARATOR)){
-        http_response_code(503);header('Content-Type: application/json');echo '{"error":"published_market_unavailable"}';exit;
+        http_response_code(503);header('Content-Type: application/json');echo '{"error":"market_private_runtime_unavailable"}';exit;
     }
     $kgReader=realpath($kgRoot.'/api-service/src/Json/PublicMarket.php');
     if($kgReader!==$kgRoot.'/api-service/src/Json/PublicMarket.php'){
         http_response_code(503);header('Content-Type: application/json');echo '{"error":"published_market_unavailable"}';exit;
     }
+    if(empty($kgMarketReady)){http_response_code(503);header('Content-Type: application/json');echo '{"error":"market_storage_or_configuration_unavailable"}';exit;}
     require_once $kgReader;
     \KrishiGo\Json\PublicMarket::dispatch($kgPath,$kgRoot,$kgPublic);
 }

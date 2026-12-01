@@ -3,9 +3,15 @@ declare(strict_types=1);
 namespace KrishiGo\Json;
 final class CommodityData {
  public static function dispatch(string $method,string $path):never {
-  if(\kg_env('KRISHIGO_MARKET_IMPORT')!=='enabled')\kg_json(404,['error'=>'market_import_disabled']);
-  if(!\kg_stage_auth_enabled()||\kg_env('KRISHIGO_JSON_WORKFLOWS')!=='enabled')\kg_json(503,['error'=>'protected_runtime_required']);
-  if(!\kg_connected_release()||\kg_env('KRISHIGO_PUBLIC_LICENSED_MARKETS')!=='enabled'||$method!=='GET')\kg_require_roles(['farmer','buyer','fpo','editor','admin']);
+  $publicRegistry=\kg_connected_release()&&$method==='GET'&&$path==='/api/v1/staging/commodities/registry';
+  $publicRead=\kg_connected_release()&&\kg_env('KRISHIGO_PUBLIC_LICENSED_MARKETS')==='enabled'&&$method==='GET';
+  if(!$publicRegistry){
+   if(\kg_env('KRISHIGO_MARKET_IMPORT')!=='enabled')\kg_json(404,['error'=>'market_import_disabled']);
+   if(!$publicRead){
+    if(!\kg_stage_auth_enabled()||\kg_env('KRISHIGO_JSON_WORKFLOWS')!=='enabled')\kg_json(503,['error'=>'protected_runtime_required']);
+    \kg_require_roles(['farmer','buyer','fpo','editor','admin']);
+   }
+  }
   if($method!=='GET')\kg_json(405,['error'=>'method_not_allowed']);
   try{
    $registry=self::read(dirname(__DIR__,2).'/fixtures/commodity-exchanges.json');
@@ -20,7 +26,7 @@ final class CommodityData {
    $dir=realpath(\kg_env('KRISHIGO_MARKET_DATA_DIR'));
    $public=realpath((string)($_SERVER['DOCUMENT_ROOT']??''));
    $configured=realpath(\kg_env('KRISHIGO_PUBLIC_ROOT'));
-   if($dir===false||$public===false||$configured===false||!is_dir($dir))throw new \RuntimeException();
+   if($dir===false||$public===false||$configured===false||!is_dir($dir)||($publicRead&&(fileperms($dir)&0077)!==0))throw new \RuntimeException();
    foreach([$public,$configured] as $web)if($dir===$web||str_starts_with($dir,$web.DIRECTORY_SEPARATOR)||str_starts_with($web,$dir.DIRECTORY_SEPARATOR))throw new \RuntimeException();
    $guard=new \KrishiGo\Modules\Registry(dirname(__DIR__,2).'/fixtures/module-registry.json',\kg_env('KRISHIGO_JSON_STORE_DIR'));
    foreach($guard->snapshot()['modules'] as $row)if($row['id']===1&&!$row['enabled'])\kg_json(404,['error'=>'module_disabled']);
@@ -28,6 +34,7 @@ final class CommodityData {
    if(!is_file($file))\kg_json(200,['status'=>'awaiting_import','count'=>0,'items'=>[],'live_quote'=>false]);
    $doc=self::read($file);
    if(($doc['schema']??null)!==1||($doc['exchange']??null)!==$exchange||!is_array($doc['records']??null)||!is_string($doc['trade_date']??null)||($date!=='latest'&&$doc['trade_date']!==$date))throw new \RuntimeException();
+   if($publicRead&&(!is_string($doc['provenance']['rights_reference']??null)||trim($doc['provenance']['rights_reference'])===''))\kg_json(503,['error'=>'licensed_market_not_configured']);
    $rows=$doc['records'];
    if($commodity!=='')$rows=array_values(array_filter($rows,fn($row)=>($row['commodity']??null)===$commodity));
    $day=new \DateTimeImmutable($doc['trade_date'],new \DateTimeZone('Asia/Kolkata'));

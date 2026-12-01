@@ -47,6 +47,9 @@ class ConnectedRuntime(unittest.TestCase):
     self.assertEqual(code,503)
     self.assertEqual(request('/ready')[0],503)
     self.assertEqual(request('/public-weather/locations')[0],200)
+    self.assertEqual(request('/staging/commodities/registry')[0],200)
+    self.assertEqual(request('/staging/commodities/rates?exchange=mcx')[1]['error'],'licensed_market_not_configured')
+    self.assertEqual(request('/staging/market-data/rates?partition=sugar-wholesale')[1]['error'],'licensed_market_not_configured')
     self.assertEqual(request('/public-weather/forecast?location=invalid')[0],422)
     self.assertEqual(request('/public-weather/forecast?location=pune',{})[0],405)
     # Seed a controlled MET Norway model response in CI only; no external network.

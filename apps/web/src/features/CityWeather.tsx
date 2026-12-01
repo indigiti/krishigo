@@ -10,12 +10,12 @@ export function nearestCity(lat:number,lon:number){
  for(const c of cities){const a=Math.sin((lat-c.lat)*rad/2)**2+Math.cos(lat*rad)*Math.cos(c.lat*rad)*Math.sin((lon-c.lon)*rad/2)**2;const distance=6371*2*Math.asin(Math.sqrt(Math.min(1,a)));if(distance<best){best=distance;id=c.id;}}
  return best<=100?id:null;
 }
-export default function CityWeatherCard({full=false}:{full?:boolean}){
+export default function CityWeatherCard({full=false,onReport}:{full?:boolean;onReport?:(r:CityWeather|null)=>void}){
  const [city,setCity]=useState(cityPreference),[report,setReport]=useState<CityWeather|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(true),[revision,setRevision]=useState(0),[locating,setLocating]=useState(false),[notice,setNotice]=useState('');
  const name=cities.find(c=>c.id===city)?.name??'Pune';
- function choose(id:string){setCity(id);setReport(null);setNotice('');try{localStorage.setItem('kg-weather-city',id);}catch{}}
+ function choose(id:string){setCity(id);setReport(null);onReport?.(null);setNotice('');try{localStorage.setItem('kg-weather-city',id);}catch{}}
  useEffect(()=>{let active=true;let timer:ReturnType<typeof setTimeout>|undefined;let retries=0;setBusy(true);setError('');
-  async function read(){try{const d=await api.cityWeather(city);if(!active)return;if(d.location_id!==city||!Array.isArray(d.days)||!d.current||!Number.isFinite(d.current.temperature))throw Error('invalid forecast');setReport(d);setError('');timer=setTimeout(()=>void read(),30*60*1000);}catch{if(active){setError('Forecast temporarily unavailable.');if(retries++<2)timer=setTimeout(()=>void read(),5*60*1000);}}finally{if(active)setBusy(false);}}
+  async function read(){try{const d=await api.cityWeather(city);if(!active)return;if(d.location_id!==city||!Array.isArray(d.days)||!d.current||!Number.isFinite(d.current.temperature))throw Error('invalid forecast');setReport(d);onReport?.(d);setError('');timer=setTimeout(()=>void read(),30*60*1000);}catch{if(active){setError('Forecast temporarily unavailable.');if(retries++<2)timer=setTimeout(()=>void read(),5*60*1000);}}finally{if(active)setBusy(false);}}
   void read();return()=>{active=false;if(timer!==undefined)clearTimeout(timer);};},[city,revision]);
  function locate(){if(!navigator.geolocation){setNotice('Location is not available. Choose a city manually.');return;}setLocating(true);setNotice('');
  navigator.geolocation.getCurrentPosition(p=>{setLocating(false);const id=nearestCity(p.coords.latitude,p.coords.longitude);if(id)choose(id);else setNotice('No supported city within 100 km. Choose a city manually.');},()=>{setLocating(false);setNotice('Location permission unavailable. Choose a city manually.');},{enableHighAccuracy:false,timeout:8000,maximumAge:300000});}
