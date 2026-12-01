@@ -1,3 +1,4 @@
+import {customerMessage} from '../infrastructure/customerMessages';
 import {useCallback,useEffect,useState,type FormEvent} from 'react';
 import {Activity,BookOpen,LockKeyhole,RefreshCcw,ShieldCheck} from 'lucide-react';
 import {domainFields,jsonStagingClient,type DemoDomain,type DemoIdentity,type DemoRecord,type QueueJob} from '../infrastructure/jsonStagingClient';
@@ -61,7 +62,7 @@ export default function JsonOperations({initialTab='records',initialPartition='p
   <div className="page-heading"><div><div className="eyebrow">M12 · PROTECTED JSON WORKFLOWS <span className="demo-pill">STAGING ONLY</span></div><h1>Connected agricultural operations.</h1>
    <p>Six functional draft adapters, editorial review and queue diagnostics. No payments, delivery, AI diagnosis or live agricultural feed in the draft workflows. Market imports are independently opt-in.</p></div></div>
   <p className="page-disclaimer">The authenticated PHP JSON service must be deployed separately with a private store, HTTPS and access protection. This screen is unavailable in the normal DigiOps static build.</p>
-  {error&&<p role="alert" className="module-warning">{error}</p>}{message&&<p role="status" className="workspace-notice">{message}</p>}
+  {error&&<p role="alert" className="module-warning">{user?.role==='admin'?error:customerMessage(error)}</p>}{message&&<p role="status" className="workspace-notice">{message}</p>}
   {!initial?<p role="status">Checking the protected staging API…</p>:
   !user?<form className="surface-card workspace-form" onSubmit={login}>
     <h3><LockKeyhole size={18}/> Staging account login</h3>

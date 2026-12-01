@@ -45,3 +45,35 @@
 /* The drawer's close control must be above its own overlay, not behind it. */
 .kg-drawer-controls{display:none}
 @media(max-width:900px){.kg-connected-nav.is-open .kg-drawer-controls{display:flex;position:sticky;top:0;z-index:2;align-items:center;justify-content:space-between;gap:12px;padding:6px 8px 10px;background:var(--panel);border-bottom:1px solid var(--line);font-weight:700;color:var(--text)}.kg-drawer-close{width:44px;height:44px;flex:0 0 44px;display:grid;place-items:center}.kg-connected-nav.is-open{overscroll-behavior:contain}}
+
+/* Shared product controls and market screens; theme tokens apply to every route. */
+.kg-connected-content a:not([class]){color:var(--accent);text-underline-offset:3px}
+.kg-connected-content .workspace-form button:not([class]),.kg-connected-content .connected-record button:not([class]),.kg-connected-content .connected-results button:not([class]){border:1px solid var(--line);border-radius:10px;background:var(--panel-soft);color:var(--text);min-height:40px;padding:9px 14px;font-weight:650;margin:5px 5px 5px 0}
+.kg-connected-content .workspace-form button:not([class]):hover,.kg-connected-content .connected-record button:not([class]):hover{border-color:var(--accent)}
+.kg-connected-content .connected-record{min-width:0;overflow-wrap:anywhere}
+.kg-connected-content .module-controls{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:14px 0}
+.kg-connected-content .module-controls label{display:grid;gap:6px;font-size:13px;font-weight:650;flex:1 1 180px;min-width:0}
+.kg-connected-content .module-controls input,.kg-connected-content .module-controls select,.kg-connected-content .module-controls textarea{width:100%;min-width:0;min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel-soft);color:var(--text)}
+.kg-connected-content .connected-results{overflow-wrap:anywhere;min-width:0}
+.kg-connected-content .connected-results .connected-record{padding:16px;margin:10px 0;border:1px solid var(--line);border-radius:12px;background:var(--panel-soft)}
+.kg-market-page{display:grid;gap:18px;min-width:0}
+.kg-market-heading{display:flex;justify-content:space-between;align-items:center;gap:16px}
+.kg-market-heading h1{margin:7px 0}.kg-market-heading p,.kg-market-footnote{color:var(--muted);font-size:13px}
+.kg-source-tabs{display:flex;flex-wrap:wrap;gap:8px;padding:6px;border:1px solid var(--line);border-radius:14px;background:var(--panel);width:fit-content;max-width:100%;margin:0 0 8px}
+.kg-connected-content .kg-source-tabs a{display:flex;align-items:center;gap:8px;min-height:42px;padding:9px 16px;border-radius:10px;text-decoration:none;font-size:13px;font-weight:750;color:var(--muted)}
+.kg-connected-content .kg-source-tabs a[aria-current=page],.kg-connected-content .kg-source-tabs a:hover{background:var(--soft-green);color:var(--accent)}
+.kg-market-source{display:flex;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 17px;color:var(--accent)}
+.kg-market-source>div{flex:1;min-width:0;display:grid;gap:4px;color:var(--text)}.kg-market-source small{color:var(--muted)}.kg-market-source>a{display:flex;gap:5px;align-items:center;font-size:13px}
+.kg-market-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:14px;align-items:end;padding:20px}
+.kg-market-filters label{display:grid;gap:7px;font-size:13px;font-weight:700;min-width:0}
+.kg-market-filters select,.kg-market-filters input{width:100%;min-width:0;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--panel-soft);color:var(--text);padding:10px;font:inherit}
+.kg-search-field{display:flex;align-items:center;gap:8px;background:var(--panel-soft);border:1px solid var(--line);border-radius:10px;padding-left:11px;color:var(--muted);min-width:0}
+.kg-search-field input{border:0;background:transparent}.kg-market-warning{display:flex;align-items:center;gap:10px;border-left:3px solid #bf9149;background:var(--panel);padding:14px;border-radius:10px;font-size:13px;line-height:1.6}
+.kg-market-table-card{min-width:0;padding:20px}.kg-table-scroll{overflow:auto;max-width:100%;margin-top:16px}.kg-rates-table{border-collapse:collapse;width:100%;min-width:680px;text-align:left;font-size:14px}
+.kg-rates-table th{background:var(--panel-soft);padding:13px;color:var(--muted);font-size:12px;white-space:nowrap}.kg-rates-table td{padding:14px 13px;border-bottom:1px solid var(--line);vertical-align:middle}.kg-rates-table td small{display:block;color:var(--muted);margin-top:4px}.kg-rates-table tr:hover td{background:var(--panel-soft)}.kg-rates-table .kg-price{color:var(--accent);font-weight:800;white-space:nowrap}
+.kg-market-pagination{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:16px;font-size:13px;color:var(--muted)}
+.kg-provider-details summary{cursor:pointer;color:var(--accent);font-weight:700;padding:10px 0}
+.kg-connected-content .mandi-table-wrap{max-width:100%;overflow:auto}
+@media(max-width:740px){.kg-market-heading{align-items:flex-start;flex-direction:column}.kg-source-tabs{width:100%}.kg-source-tabs a{flex:1;justify-content:center}.kg-market-source{flex-wrap:wrap}.kg-market-filters,.kg-market-table-card{padding:14px}.kg-market-page .kg-overview-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.kg-market-page .kg-overview-cards>div:last-child{grid-column:1/-1}.kg-market-page .kg-metric{min-height:115px}.kg-market-pagination{flex-wrap:wrap}}
+
+.kg-service-empty{padding:24px;border:1px solid var(--line);border-radius:14px;background:var(--panel-soft);display:grid;gap:14px}.kg-service-empty .btn{justify-self:start;text-decoration:none}.kg-admin-services{display:grid;gap:12px}.kg-admin-services details{margin-top:12px;color:var(--muted);overflow-wrap:anywhere}.kg-admin-services summary{cursor:pointer;color:var(--accent);font-weight:700}.kg-admin-services strong svg{vertical-align:middle;margin-right:4px}

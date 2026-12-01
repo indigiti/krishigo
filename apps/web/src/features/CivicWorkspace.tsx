@@ -1,3 +1,4 @@
+import {customerMessage} from '../infrastructure/customerMessages';
 import {useEffect,useState,type FormEvent} from 'react';
 import {jsonStagingClient as api,type CivicKind,type CivicRecord,type DemoIdentity} from '../infrastructure/jsonStagingClient';
 import {href} from './urlEngine';
@@ -13,7 +14,7 @@ export default function CivicWorkspace({kind}:{kind:CivicKind}){
  function act(r:CivicRecord,action:string,extra:Record<string,unknown>={}){void task(async()=>{await api.civicAction(kind,r.guid,{action,revision:r.revision,...extra},crypto.randomUUID());await load();});}
  return <section className="surface-card workspace-form"><h1>{kind==='fpo'?'FPO and cooperative membership':'Farmer recognition'}</h1>
  <p>{kind==='fpo'?'Create and review an organization, request membership, approve or remove members. Organization registration and legal status are not independently verified.':'Nominate an account holder; only the nominee can consent before independent editorial approval. No award or verified identity is implied.'}</p>
- {error&&<p role="alert">{error}</p>}{!ready?<p role="status">Checking account…</p>:!user?<p><a href={href('account')}>Sign in</a> to continue.</p>:<>
+ {error&&<p role="alert">{customerMessage(error)}</p>}{!ready?<p role="status">Checking account…</p>:!user?<p><a href={href('account')}>Sign in</a> to continue.</p>:<>
  {(kind==='fpo'?user.role==='fpo':!staff)&&<form className="workspace-form" onSubmit={save}><h2>{kind==='fpo'?'Submit organization':'Submit nomination'}</h2>
  <label>{kind==='fpo'?'Organization name':'Recognition title'}<input required maxLength={120} value={form.title} onChange={e=>setForm({...form,title:e.target.value})}/></label>
  <label>District<input required maxLength={80} value={form.district} onChange={e=>setForm({...form,district:e.target.value})}/></label>

@@ -27,6 +27,38 @@ if (kg_env('KRISHIGO_API_MODE') === 'production') {
     \KrishiGo\Production\Api::dispatch($method, $path);
 }
 
+// Administrator-only readiness: check presence of settings without exposing values.
+if ($path === '/api/v1/admin/service-readiness') {
+    if ($method !== 'GET') kg_json(405,['error'=>'method_not_allowed']);
+    kg_require_roles(['admin']);
+    require_once dirname(__DIR__).'/src/Modules/Registry.php';
+    try {
+        $registry = new \KrishiGo\Modules\Registry(dirname(__DIR__).'/fixtures/module-registry.json',kg_env('KRISHIGO_JSON_STORE_DIR'));
+        $snapshot = $registry->snapshot();
+        $flags = array_column($snapshot['modules'],'enabled','id');
+        $enabled = fn(string $name):bool => kg_env($name)==='enabled';
+        $present = fn(string $name):bool => trim(kg_env($name))!=='';
+        $checks = [
+            ['name'=>'Account registration','module'=>null,'configured'=>$enabled('KRISHIGO_JSON_REGISTRATION'),'settings'=>['KRISHIGO_JSON_REGISTRATION']],
+            ['name'=>'Knowledge retrieval','module'=>18,'configured'=>$enabled('KRISHIGO_JSON_EDITORIAL')&&$snapshot['configured'],'settings'=>['KRISHIGO_JSON_EDITORIAL','KRISHIGO_JSON_STORE_DIR']],
+            ['name'=>'AI-generated answers','module'=>18,'configured'=>$enabled('KRISHIGO_JSON_EDITORIAL')&&$enabled('KRISHIGO_AI_ENABLED')&&$present('KRISHIGO_AI_API_KEY')&&$present('KRISHIGO_AI_MODEL')&&function_exists('curl_init')&&$snapshot['configured'],'settings'=>['KRISHIGO_JSON_EDITORIAL','KRISHIGO_AI_ENABLED','KRISHIGO_AI_API_KEY','KRISHIGO_AI_MODEL']],
+            ['name'=>'Government mandi API','module'=>1,'configured'=>$enabled('KRISHIGO_MANDI_ENABLED')&&$present('KRISHIGO_OGD_API_KEY')&&$present('KRISHIGO_MANDI_CACHE_DIR'),'settings'=>['KRISHIGO_MANDI_ENABLED','KRISHIGO_OGD_API_KEY','KRISHIGO_MANDI_CACHE_DIR']],
+            ['name'=>'Imported market reports','module'=>1,'configured'=>$enabled('KRISHIGO_MARKET_IMPORT')&&$present('KRISHIGO_MARKET_DATA_DIR'),'settings'=>['KRISHIGO_MARKET_IMPORT','KRISHIGO_MARKET_DATA_DIR']],
+            ['name'=>'Background market synchronization','module'=>1,'configured'=>$enabled('KRISHIGO_MARKET_SYNC')&&$enabled('KRISHIGO_MARKET_IMPORT')&&$present('KRISHIGO_MARKET_DATA_DIR'),'settings'=>['KRISHIGO_MARKET_SYNC','KRISHIGO_MARKET_IMPORT','KRISHIGO_MARKET_DATA_DIR']],
+            ['name'=>'Sugar wholesale feed','module'=>1,'configured'=>$enabled('KRISHIGO_SUGAR_AUTOMATIC')&&$present('KRISHIGO_SUGAR_RIGHTS_REFERENCE')&&$present('KRISHIGO_SUGAR_WHOLESALE_URL'),'settings'=>['KRISHIGO_SUGAR_AUTOMATIC','KRISHIGO_SUGAR_RIGHTS_REFERENCE','KRISHIGO_SUGAR_WHOLESALE_URL']],
+            ['name'=>'Sugar tender feed','module'=>1,'configured'=>$enabled('KRISHIGO_SUGAR_AUTOMATIC')&&$present('KRISHIGO_SUGAR_RIGHTS_REFERENCE')&&$present('KRISHIGO_SUGAR_TENDERS_URL'),'settings'=>['KRISHIGO_SUGAR_AUTOMATIC','KRISHIGO_SUGAR_RIGHTS_REFERENCE','KRISHIGO_SUGAR_TENDERS_URL']],
+            ['name'=>'Weather forecasts','module'=>6,'configured'=>$enabled('KRISHIGO_WEATHER_ENABLED')&&in_array(kg_env('KRISHIGO_WEATHER_ACCESS'),['noncommercial','commercial'],true)&&$present('KRISHIGO_WEATHER_CACHE_DIR')&&(kg_env('KRISHIGO_WEATHER_ACCESS')!=='commercial'||$present('KRISHIGO_WEATHER_API_KEY')),'settings'=>['KRISHIGO_WEATHER_ENABLED','KRISHIGO_WEATHER_ACCESS','KRISHIGO_WEATHER_CACHE_DIR','KRISHIGO_WEATHER_API_KEY (commercial access)']],
+            ['name'=>'Marketplace trade','module'=>2,'configured'=>$enabled('KRISHIGO_JSON_TRADE'),'settings'=>['KRISHIGO_JSON_TRADE']],
+            ['name'=>'Service listings','module'=>13,'configured'=>$enabled('KRISHIGO_JSON_BOARDS'),'settings'=>['KRISHIGO_JSON_BOARDS']],
+            ['name'=>'Reviewed content library','module'=>7,'configured'=>$enabled('KRISHIGO_JSON_EDITORIAL'),'settings'=>['KRISHIGO_JSON_EDITORIAL']],
+            ['name'=>'Private documents','module'=>null,'configured'=>$enabled('KRISHIGO_JSON_MEDIA')&&$present('KRISHIGO_MEDIA_DIR'),'settings'=>['KRISHIGO_JSON_MEDIA','KRISHIGO_MEDIA_DIR']]
+        ];
+        foreach($checks as &$check) $check['module_enabled']=$check['module']===null?null:($flags[$check['module']]??false);
+        unset($check);
+        kg_json(200,['configured'=>$snapshot['configured'],'revision'=>$snapshot['revision'],'services'=>$checks,'live_verified'=>false]);
+    } catch (\Throwable $e) { kg_json(503,['error'=>'service_readiness_unavailable']); }
+}
+
 // Connected account management is separate from legacy SQL and fixture modes.
 if (in_array($path,['/api/v1/auth/register','/api/v1/account/profile','/api/v1/account/password','/api/v1/account/dashboard','/api/v1/admin/accounts'],true)) {
     require_once dirname(__DIR__).'/src/Json/AccountApi.php';

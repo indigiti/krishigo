@@ -1,3 +1,4 @@
+import {customerMessage} from '../infrastructure/customerMessages';
 import {useEffect,useState,type FormEvent} from 'react';
 import {jsonStagingClient,type DemoRecord} from '../infrastructure/jsonStagingClient';
 type Spec={fields:Array<{key:string;label:string;type:string;max:number;options:string[]|null}>;private:boolean;create_allowed:boolean};
@@ -11,19 +12,19 @@ export default function ConnectedAgriInputs(){
  const [watchAlerts,setWatchAlerts]=useState<Array<{watch_id:number;recall:Record<string,string>}>>([]);
  const [updates,setUpdates]=useState<Array<{id:number;fields:Record<string,string>}>>([]);
  const [busy,setBusy]=useState(false);
- const perform=async(fn:()=>Promise<void>)=>{setBusy(true);setNote('');try{await fn();}catch(e){setNote(String(e));}finally{setBusy(false)}};
+ const perform=async(fn:()=>Promise<void>)=>{setBusy(true);setNote('');try{await fn();}catch(e){setNote(customerMessage(e instanceof Error?e.message:''));}finally{setBusy(false)}};
  const refresh=async(k=kind,m=mode)=>{const r=m==='review'?await jsonStagingClient.inputPending(k):await jsonStagingClient.inputList(k,m!=='public');setRecords('pending'in r?r.pending:r.items)};
- useEffect(()=>{void(async()=>{try{await jsonStagingClient.initialize();const i=await jsonStagingClient.identity();if(i.identity){setUser(i.identity);setSpecs((await jsonStagingClient.inputSchemas()).schemas);}}catch(e){setNote(String(e));}})()},[]);
- useEffect(()=>{if(user&&specs[kind])void refresh().catch(e=>setNote(String(e)))},[user,specs,kind,mode]);
+ useEffect(()=>{void(async()=>{try{await jsonStagingClient.initialize();const i=await jsonStagingClient.identity();if(i.identity){setUser(i.identity);setSpecs((await jsonStagingClient.inputSchemas()).schemas);}}catch(e){setNote(customerMessage(e instanceof Error?e.message:''));}})()},[]);
+ useEffect(()=>{if(user&&specs[kind])void refresh().catch(e=>setNote(customerMessage(e instanceof Error?e.message:'')))},[user,specs,kind,mode]);
  const authenticate=(e:FormEvent)=>{e.preventDefault();void perform(async()=>{setUser(await jsonStagingClient.login(login.u,login.p));setSpecs((await jsonStagingClient.inputSchemas()).schemas);setLogin({u:'',p:''})})};
  const save=(e:FormEvent)=>{e.preventDefault();void perform(async()=>{const body:Record<string,string>={};for(const f of specs[kind].fields)body[f.key]=fields[f.key]||'';await jsonStagingClient.inputCreate(kind,body);setFields({});setMode('mine');await refresh(kind,'mine');setNote('Protected demo draft saved. No external action.')})};
  const decide=(r:DemoRecord,d:'approve'|'reject')=>void perform(async()=>{await jsonStagingClient.inputReview(kind,r.guid??r.id,d,reason);await refresh(kind,'review');setNote('Staging decision only; not legal certification.')});
  return <section className="surface-card agri-panel agri-connected">
- <div className="section-eyebrow">P1–P4 · AUTHENTICATED JSON PILOT</div><h2>Connected inputs operations</h2>
- <p>Protected staging records, editorial review, farm logs, supplier quotes, and evidence search. No real OCR, registration verification, sales or AI advice.</p>
+ <div className="section-eyebrow">AGRICULTURAL INPUTS</div><h2>Agricultural inputs</h2>
+ <p>Manage input records, farm logs, supplier quotes and explore reviewed information.</p>
  {!user?<form className="agri-fields agri-form" onSubmit={authenticate}>
- <label>Staging username<input required value={login.u} onChange={e=>setLogin(v=>({...v,u:e.target.value}))}/></label>
- <label>Staging password<input required type="password" value={login.p} onChange={e=>setLogin(v=>({...v,p:e.target.value}))}/></label><button className="btn btn-primary" disabled={busy}>Sign in</button></form>:<>
+ <label>Username<input required value={login.u} onChange={e=>setLogin(v=>({...v,u:e.target.value}))}/></label>
+ <label>Password<input required type="password" value={login.p} onChange={e=>setLogin(v=>({...v,p:e.target.value}))}/></label><button className="btn btn-primary" disabled={busy}>Sign in</button></form>:<>
  <p>{user.name} · {user.role} <button className="btn btn-soft" onClick={()=>void perform(async()=>{await jsonStagingClient.logout();setUser(null);setSpecs({})})}>Sign out</button></p>
  <div className="agri-fields two"><label>Collection<select value={kind} onChange={e=>{setKind(e.target.value);setFields({});setMode('mine')}}>{Object.keys(specs).map(k=><option key={k}>{k}</option>)}</select></label>
  <label>Records<select value={mode} onChange={e=>setMode(e.target.value)}><option value="mine">My drafts</option>{!specs[kind]?.private&&<option value="public">Reviewed demo</option>}

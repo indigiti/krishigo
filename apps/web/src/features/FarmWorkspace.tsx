@@ -1,3 +1,4 @@
+import {customerMessage} from '../infrastructure/customerMessages';
 import {useEffect,useState,type FormEvent} from 'react';
 import {jsonStagingClient,type DemoRecord,type DemoIdentity} from '../infrastructure/jsonStagingClient';
 
@@ -18,7 +19,7 @@ export default function FarmWorkspace(){
  function select(item:DemoRecord){setEdit(item);setForm({name:String(item.fields.name),district:String(item.fields.district),crop:String(item.fields.crop),area_sqm:String(item.fields.area_sqm)});}
  function archive(item:DemoRecord){void run(async()=>{await jsonStagingClient.updateFarmField(item.guid??item.id,{...item.fields,status:'archived'});if(edit?.id===item.id){setEdit(null);setForm(empty);}await refresh();});}
  return <section className="surface-card production-panel"><h1>My farm fields</h1><p>Private staging records. Not proof of ownership or verified farm advice. Do not enter real personal data during this pilot.</p>
- {error&&<p role="alert" className="module-warning">{error}</p>}
+ {error&&<p role="alert" className="module-warning">{customerMessage(error)}</p>}
  {!ready?<p role="status">Checking account…</p>:!identity?<form className="workspace-form" onSubmit={signIn}><label>Username<input autoComplete="username" required value={login.username} onChange={e=>setLogin({...login,username:e.target.value})}/></label><label>Password<input type="password" autoComplete="current-password" required value={login.password} onChange={e=>setLogin({...login,password:e.target.value})}/></label><button disabled={busy} className="btn btn-primary">Sign in</button></form>:<>
  <p>Signed in as {identity.name} · {identity.role}</p><button disabled={busy} className="btn btn-soft" onClick={()=>void run(async()=>{await jsonStagingClient.logout();setIdentity(null);setItems([]);setPage(1);setTotal(0);setForm(empty);setEdit(null);setKey(crypto.randomUUID());})}>Sign out</button>
  {['farmer','fpo','admin'].includes(identity.role)?<><form className="workspace-form" onSubmit={save}><h2>{edit?'Edit field':'Add field'}</h2>

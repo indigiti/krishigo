@@ -82,3 +82,72 @@ test('guest preview is a visual preference, not an account login',async({page})=
  await expect(page.getByRole('note')).toHaveCount(0);
  expect(writes).toEqual([]);
 });
+
+test('published Pune rates work without private API or sign-in',async({page})=>{
+ test.skip(process.env.KG_TEST_CONNECTED_RELEASE!=='1','Connected release only');
+ const row={market_id:'pune-ci',market_name:'CI market',name_en:'CI crop',date:'2025-01-01',min:100,max:200,average:150,unit:'kg'};
+ await page.route('**/api/v1/**',r=>r.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'protected_staging_api_inactive'})}));
+ await page.route('**/krushiworld/api/v1/latest',r=>r.fulfill({contentType:'application/json',body:JSON.stringify({ok:true,data:{meta:{records:1},records:[row]}})}));
+ await page.goto('/krishigo/mandi/');
+ await expect(page.getByRole('heading',{name:'Pune APMC mandi prices'})).toBeVisible();
+ await expect(page.getByRole('cell',{name:'₹150',exact:true})).toBeVisible();
+ await expect(page.getByRole('cell',{name:'kg',exact:true})).toBeVisible();
+ await expect(page.getByText('Pune APMC via KrushiWorld',{exact:true})).toBeVisible();
+ await expect(page.getByRole('link',{name:'Pune APMC',exact:true}).last()).toHaveCSS('text-decoration-line','none');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
+ await page.getByRole('button',{name:'Night theme'}).click();
+ await expect(page.locator('.kg-market-filters')).toBeVisible();
+ await page.getByRole('link',{name:'National mandi rates'}).click();
+ await expect(page.getByRole('heading',{name:'National mandi prices'})).toBeVisible();
+});
+test('national report retains modal semantics and rejects invalid price range',async({page})=>{
+ test.skip(process.env.KG_TEST_CONNECTED_RELEASE!=='1','Connected release only');
+ const id='agmarknet-ci-market';
+ await page.route('**/api/v1/**',r=>r.fulfill({status:503,contentType:'application/json',body:'{}'}));
+ await page.route('**/krushiworld/api/v1/markets',r=>r.fulfill({contentType:'application/json',body:JSON.stringify({ok:true,data:{count:1,markets:[{market_id:id,name_en:'CI national market',state:'Maharashtra',district:'Pune',records:1}]}})}));
+ let invalid=false;
+ await page.route('**/krushiworld/api/v1/mandis/'+id+'/rates?limit=2000',r=>r.fulfill({contentType:'application/json',body:JSON.stringify({ok:true,data:{count:1,records:[{market_id:id,market_name:'CI national market',name_en:'CI crop',date:'2025-01-01',min:100,max:200,average:invalid?300:150,unit:'quintal',price_type:'modal'}]}})}));
+ await page.goto('/krishigo/mandi/india/');
+ await page.getByRole('region',{name:'Published mandi rates'}).getByRole('combobox',{name:'Market',exact:true}).selectOption(id);
+ await expect(page.getByRole('columnheader',{name:'Modal'})).toBeVisible();
+ await expect(page.getByRole('cell',{name:'₹150',exact:true})).toBeVisible();
+ invalid=true;await page.getByRole('button',{name:'Refresh data'}).click();
+ await expect(page.getByText(/KrushiWorld did not return a valid market report/)).toBeVisible();
+ await expect(page.getByRole('cell',{name:'₹300',exact:true})).toHaveCount(0);
+ await expect(page.getByRole('cell',{name:'₹150',exact:true})).toBeVisible();
+});
+
+
+test('every connected module preserves viewport width during service downtime',async({page})=>{
+ test.skip(process.env.KG_TEST_CONNECTED_RELEASE!=='1','Connected release only');
+ test.setTimeout(120000);
+ const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.route('**/api/v1/**',r=>r.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'provider_unavailable'})}));
+ await page.goto('/krishigo/');
+ const routes=await page.locator('.kg-connected-grid button').count();expect(routes).toBe(25);
+ const links=await page.locator('.kg-connected-nav nav a').count();expect(links).toBeGreaterThan(10);
+ // Navigate via the actual discovery controls, not hardcoded or invented routes.
+ for(let i=0;i<routes;i++){
+  await page.goto('/krishigo/');
+  await page.locator('.kg-connected-grid button').nth(i).click();
+  await expect(page.locator('.kg-connected-content')).toBeVisible();
+  await expect(page.locator('.kg-connected-content')).not.toContainText('This route is unavailable. No fallback data is presented.');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
+ }
+ expect(errors).toEqual([]);
+});
+
+test('customer screens hide server diagnostics and admin controls during downtime',async({page})=>{
+ test.skip(process.env.KG_TEST_CONNECTED_RELEASE!=='1','Connected release only');
+ let adminRequests=0;
+ await page.route('**/api/v1/**',r=>{if(r.request().url().includes('/admin/service-readiness'))adminRequests++;return r.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'protected_staging_api_inactive'})});});
+ await page.goto('/krishigo/ai-farming-assistant/');
+ await expect(page.getByRole('heading',{name:'Farming knowledge assistant'})).toBeVisible();
+ await expect(page.getByText('The farming assistant is temporarily unavailable. Please try again later.')).toBeVisible();
+ await expect(page.locator('body')).not.toContainText('protected_staging_api_inactive');
+ await expect(page.locator('body')).not.toContainText('Account services are not connected');
+ await page.goto('/krishigo/admin/overview/');
+ await expect(page.getByText('This service is temporarily unavailable. Please try again later.')).toBeVisible();
+ await expect(page.getByText('Service activation & readiness')).toHaveCount(0);
+ expect(adminRequests).toBe(0);
+});

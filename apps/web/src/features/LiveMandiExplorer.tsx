@@ -1,3 +1,4 @@
+import {customerMessage} from '../infrastructure/customerMessages';
 import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, ArrowLeft, ArrowRight, CalendarDays, Download, RefreshCw, Search, ShieldCheck, SlidersHorizontal } from 'lucide-react';
 
@@ -85,7 +86,7 @@ export default function LiveMandiExplorer() {
    <label>Observation date<input type="date" value={searchDate} onChange={e=>{setSearchDate(e.target.value);}} /></label>
    <button className="btn btn-primary" type="submit"><SlidersHorizontal size={16}/> Apply</button>
   </form>
-  {error && <div className="mandi-alert" role="alert"><AlertTriangle size={19}/><div><strong>Live mandi data unavailable</strong><p>{error}. No sample rates are shown as live values. Configure an authorized API key and a private cache directory on the PHP host.</p></div></div>}
+  {error && <div className="mandi-alert" role="alert"><AlertTriangle size={19}/><div><strong>Live mandi data unavailable</strong><p>{customerMessage(error)}</p></div></div>}
   {loading && <div className="mandi-loading" role="status">Loading government market observations…</div>}
   {!loading && result && <>
    {result.stale && <div className="mandi-alert" role="status"><AlertTriangle size={18}/> These are previously cached observations. Check their market dates before making a trade decision.</div>}

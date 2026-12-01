@@ -42,9 +42,9 @@ test('P1–P4 input pilot exposes authenticated drafts, review and sourced looku
  await page.goto('/krishigo/');
  if(info.project.name.startsWith('mobile'))await page.getByRole('button',{name:'Open menu'}).click();
  await page.getByRole('navigation',{name:'Primary navigation'}).getByRole('button',{name:'Agri Inputs'}).click();
- await expect(page.getByRole('heading',{name:'Connected inputs operations'})).toBeVisible();
- await page.getByLabel('Staging username').fill('demo-editor');
- await page.getByLabel('Staging password').fill('staging-test-password');
+ await expect(page.locator('.agri-connected').getByRole('heading',{name:'Agricultural inputs',exact:true})).toBeVisible();
+ await page.locator('.agri-connected').getByLabel('Username',{exact:true}).fill('demo-editor');
+ await page.locator('.agri-connected').getByLabel('Password',{exact:true}).fill('staging-test-password');
  await page.getByRole('button',{name:'Sign in',exact:true}).click();
  await page.getByLabel('Product name').fill('Demo micronutrient');
  await page.getByLabel('Input category').selectOption('micronutrient');
