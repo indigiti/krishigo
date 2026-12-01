@@ -40,6 +40,12 @@ if ($path === '/api/v1/mandi/daily' && kg_env('KRISHIGO_API_MODE') !== 'producti
     \KrishiGo\Json\LiveMandi::dispatch($method, $_GET);
 }
 
+// Private authenticated media vault.
+if ($path==='/api/v1/account/media'||str_starts_with($path,'/api/v1/account/media/')) {
+    require_once dirname(__DIR__).'/src/Json/MediaApi.php';
+    \KrishiGo\Json\MediaApi::dispatch($method,$path);
+}
+
 // Source-attributed editorial content; separate from sample news and guides.
 if (str_starts_with($path,'/api/v1/content-library/')) {
     require_once dirname(__DIR__).'/src/Json/EditorialContent.php';

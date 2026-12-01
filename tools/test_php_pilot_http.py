@@ -1,5 +1,6 @@
 """Exercise the *packaged* public PHP entrypoint with private PHP payload via localhost."""
 import http.cookiejar
+import base64
 import json
 import os
 from pathlib import Path
@@ -25,6 +26,7 @@ class PilotHTTP(unittest.TestCase):
   package(cls.folder)
   cls.storage=cls.folder/'private'/'runtime'
   cls.storage.mkdir()
+  cls.media=cls.folder/'private'/'media';cls.media.mkdir(mode=0o700)
   cls.accounts=cls.folder/'private'/'accounts.json'
   cls.roster={'schema':1,'accounts':[
    {'username':'pilot-admin','password_hash':PWD_HASH,'role':'admin','active':True},
@@ -43,6 +45,8 @@ class PilotHTTP(unittest.TestCase):
    KRISHIGO_JSON_REGISTRATION='enabled',
    KRISHIGO_JSON_TRADE='enabled',
    KRISHIGO_JSON_EDITORIAL='enabled',
+   KRISHIGO_JSON_MEDIA='enabled',
+   KRISHIGO_MEDIA_DIR=str(cls.media),
    KRISHIGO_STAGE_ACCOUNTS_FILE=str(cls.accounts),
    KRISHIGO_STAGE_USERNAME='pilot-admin',
    KRISHIGO_STAGE_PASSWORD_HASH=PWD_HASH,
@@ -63,6 +67,9 @@ class PilotHTTP(unittest.TestCase):
  def tearDownClass(cls):
   cls.process.terminate();cls.process.wait(timeout=5);cls.temp.cleanup()
  def setUp(self):
+  # Independent rate-limit windows per isolated HTTP test; no production reset route.
+  rate=self.storage/'account-rate.json'
+  if rate.exists():rate.unlink()
   self.client=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
  def request(self,method,path,payload=None,csrf=None,key=None):
   headers={'Content-Type':'application/json','Accept':'application/json'}
@@ -177,4 +184,19 @@ class PilotHTTP(unittest.TestCase):
   code,_=self.request('POST','/content-library/news/'+guid+'/review',{'decision':'approve','reason':'Reviewed source test'},admin);self.assertEqual(code,200)
   self.sign_in('pilot-buyer')
   code,rows=self.request('GET','/content-library/news');self.assertEqual(code,200);self.assertEqual(rows['total'],1);self.assertEqual(rows['items'][0]['status'],'published');self.assertNotIn('owner',rows['items'][0])
+ def test_private_media_owner_isolation(self):
+  token=self.sign_in('pilot-farmer')
+  png=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lxoAAAAASUVORK5CYII=')
+  boundary='kg-boundary-test-123'
+  payload=('--'+boundary+'\r\nContent-Disposition: form-data; name="file"; filename="pixel.png"\r\nContent-Type: image/png\r\n\r\n').encode()+png+('\r\n--'+boundary+'--\r\n').encode()
+  req=urllib.request.Request(self.base+'/krishigo/api/v1/account/media',method='POST',headers={'Content-Type':'multipart/form-data; boundary='+boundary,'X-CSRF-Token':token},data=payload)
+  with self.client.open(req,timeout=6) as res:
+   self.assertEqual(res.status,201);guid=json.load(res)['item']['guid']
+  code,items=self.request('GET','/account/media');self.assertEqual(code,200);self.assertEqual(len(items['items']),1)
+  with self.client.open(self.base+'/krishigo/api/v1/account/media/'+guid,timeout=6) as res:
+   self.assertEqual(res.headers['Content-Type'],'application/octet-stream');self.assertEqual(res.read(),png)
+  self.sign_in('pilot-buyer')
+  code,_=self.request('GET','/account/media/'+guid);self.assertEqual(code,404)
+  token=self.sign_in('pilot-farmer')
+  code,_=self.request('DELETE','/account/media/'+guid,{},token);self.assertEqual(code,200)
 if __name__=='__main__':unittest.main()

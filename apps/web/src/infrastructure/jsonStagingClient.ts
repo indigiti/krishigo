@@ -10,6 +10,7 @@ export const domainFields: Record<DemoDomain, Array<{key:string;label:string;kin
 };
 export type ModuleDraftField={key:string;label:string;type:'text'|'integer'|'date'|'enum'|'https_url';max?:number;options?:string[];example:string|number};
 export type ModuleDraftSchema={schema:1;module_id:number;staging_only:true;delivery_enabled:false;purpose:string;roles:string[];fields:ModuleDraftField[]};
+export type PrivateMedia={guid:string;name:string;mime:string;bytes:number;sha256:string;created_at:string};
 export type ContentRecord={guid:string;status:string;created_at:string;fields:{title:string;summary:string;source_url:string;source_date:string}};
 export type ContentKind='news'|'knowledge'|'schemes'|'learning';
 export type TradeOffer={guid:string;status:string;crop:string;district:string;grade:string;quantity_kg:number;price_paise_kg:number;revision:number;is_owner?:boolean;created_at:string};
@@ -37,6 +38,16 @@ export class JsonStagingClient {
  async commodityRates(exchange:string,commodity:string,date:string,offset:number){return this.call<{status:string;count:number;trade_date?:string;report_age_days?:number;items:Array<{commodity:string;symbol:string;contract_id:string;expiry:string;currency:string;quote_unit:string;open:number|null;high:number|null;low:number|null;close:number|null;settlement:number|null;volume:number|null;open_interest:number|null}>}>('GET','/staging/commodities/rates?'+new URLSearchParams({exchange,commodity,date:date||'latest',offset:String(offset)}));}
  async marketRates(partition:string,offset=0){return this.call<{status:string;count:number;imported_at?:string;items:Array<{commodity:string;market:string;price:number;min:number;max:number;unit:string;price_type:string;report_date:string;stale:boolean;source:string;grade?:string;tax_basis?:string;tender_id?:string;payment_date?:string;lifting_date?:string}>}>('GET','/staging/market-data/rates?'+new URLSearchParams({partition,offset:String(offset)}));}
  async marketStatus(partition:string){return this.call<{sources:Record<string,{status:string;attempted_at:string|null;count:number|null}>}>('GET','/staging/market-data/status?'+new URLSearchParams({partition}));}
+ async mediaList(){return this.call<{items:PrivateMedia[];used_bytes:number;quota_bytes:number;max_file_bytes:number}>('GET','/account/media');}
+ async mediaUpload(file:File){
+  const body=new FormData();body.append('file',file);
+  const response=await fetch(url('/account/media'),{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(60000),headers:{Accept:'application/json','X-CSRF-Token':this.csrf},body});
+  const data=await response.json().catch(()=>({error:'invalid_api_response'}));
+  if(!response.ok)throw Error(typeof data.error==='string'?data.error:'HTTP '+response.status);
+  return data as {item:PrivateMedia};
+ }
+ mediaDownload(id:string){return url('/account/media/'+encodeURIComponent(id));}
+ async mediaDelete(id:string){return this.call('DELETE','/account/media/'+encodeURIComponent(id),{});}
  async contentList(kind:ContentKind,scope:string,page=1){return this.call<{items:ContentRecord[];total?:number;page?:number;limit?:number}>('GET','/content-library/'+kind+'?'+new URLSearchParams({scope,page:String(page)}));}
  async contentCreate(kind:ContentKind,body:Record<string,unknown>,key:string){return this.call('POST','/content-library/'+kind,body,key);}
  async contentReview(kind:ContentKind,id:string,decision:string,reason:string){return this.call('POST','/content-library/'+kind+'/'+id+'/review',{decision,reason});}
