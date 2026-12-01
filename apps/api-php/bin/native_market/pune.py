@@ -3,7 +3,7 @@ No dependency on the KrushiWorld website. Source requests are bounded and fixed-
 """
 import hashlib, html, json, math, re, urllib.request, urllib.error, urllib.parse
 from pathlib import Path
-from datetime import datetime, timedelta
+from datetime import date as calendar_date, datetime, timedelta
 from html.parser import HTMLParser
 from zoneinfo import ZoneInfo
 CONFIG=json.loads(Path(__file__).with_name("config.json").read_text())
@@ -113,44 +113,63 @@ def fetch(url):
         if exc.code in (404,410): return ""
         raise RuntimeError("APMC request failed") from None
 
-def discover_candidate_dates(market: dict, previous_date: str | None = None) -> list[str]:
-    """Return recent candidate dates, newest first.
+_MONTHS = {"जाने":1,"फेब्रु":2,"मार्च":3,"एप्रि":4,"मे":5,"जून":6,"जुलै":7,"ऑग":8,"सप्टें":9,"ऑक्टो":10,"नोव्हें":11,"डिसें":12}
 
-    The listing is only a discovery aid: APMC can expose a date before its table
-    has rate rows. Direct dated pages are therefore verified one by one.
-    """
-    slug = market["slug"]
-    limit = max(3, min(31, int(CONFIG.get("date_probe_limit", 14))))
-    dates = [today_str()]
-    url = f"{CONFIG['source_base'].rstrip('/')}/bajarbhav/daily-bajarbhav-dates/{slug}"
+def valid_date(value):
+    try: return calendar_date.fromisoformat(value).isoformat()==value and value<=today_str()
+    except (ValueError,TypeError): return False
 
+class HeadingParser(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.active=None; self.parts=[]; self.headings=[]
+    def handle_starttag(self,tag,attrs):
+        if tag in ("h1","h2","h3","h4","h5","h6"):
+            self.active=tag; self.parts=[]
+    def handle_data(self,data):
+        if self.active:self.parts.append(data)
+    def handle_endtag(self,tag):
+        if tag==self.active:
+            self.headings.append(clean_text("".join(self.parts)));self.active=None
+
+def report_heading_date(body):
+    p=HeadingParser();p.feed(body);dates=set()
+    for heading in p.headings:
+        m=re.search(r"बाजारभाव\s*[-–:]?\s*\([^,]+,\s*(\d{1,2})\s+([^\s,.]+)\.?,\s*(\d{4})\s*\)",heading)
+        if not m:continue
+        day,month,year=m.groups()
+        n=next((v for k,v in _MONTHS.items() if month.startswith(k)),None)
+        if n is None:continue
+        try:
+            value=calendar_date(int(year),n,int(day)).isoformat()
+            if valid_date(value):dates.add(value)
+        except ValueError:continue
+    return next(iter(dates)) if len(dates)==1 else None
+
+def listing_candidates(market, previous_date=None):
+    slug=market["slug"]
+    limit=max(3,min(31,int(CONFIG.get("date_probe_limit",14))))
+    url=f"{CONFIG['source_base'].rstrip('/')}/bajarbhav/daily-bajarbhav-dates/{slug}"
+    dates=[today_str()];body=""
     try:
-        body = fetch(url)
-        parser = LinkParser()
-        parser.feed(body)
-        pattern = re.compile(rf"/view-daily-bajarbhav/{re.escape(slug)}/(\d{{4}}-\d{{2}}-\d{{2}})")
+        body=fetch(url)
+        parser=LinkParser();parser.feed(body)
+        pattern=re.compile(rf"(?:^|/)(?:view|download)-daily-bajarbhav/{re.escape(slug)}/(\d{{4}}-\d{{2}}-\d{{2}})(?:$|[?#/])")
         for href in parser.hrefs:
-            m = pattern.search(urllib.parse.unquote(href))
-            if m:
-                dates.append(m.group(1))
-        dates.extend(re.findall(rf"view-daily-bajarbhav/{re.escape(slug)}/(\d{{4}}-\d{{2}}-\d{{2}})", body))
-    except Exception as exc:
-        # Listing failure must not disable direct date-addressable source pages.
-        append_log("date_listing_error", market=slug, error=str(exc)[:300])
+            m=pattern.search(urllib.parse.unquote(href))
+            if m:dates.append(m.group(1))
+        heading=report_heading_date(body)
+        if heading:dates.append(heading)
+    except Exception:pass
+    current=calendar_date.fromisoformat(today_str())
+    dates.extend((current-timedelta(days=i)).isoformat() for i in range(1,min(limit,8)))
+    if previous_date:dates.append(previous_date)
+    dates=sorted({d for d in dates if valid_date(d) and (not previous_date or d>=previous_date)},reverse=True)
+    # Keep the actual dated listing even when daily probes fill the budget.
+    return dates[:limit],body,url
 
-    current = datetime.now(TZ).date()
-    for offset in range(1, min(limit, 8)):
-        dates.append((current - timedelta(days=offset)).isoformat())
-    if previous_date:
-        dates.append(previous_date)
-
-    dates = sorted({d for d in dates if re.fullmatch(r"\d{4}-\d{2}-\d{2}", d or "")}, reverse=True)
-    dates = [d for d in dates if d <= today_str()]
-    if previous_date:
-        newer_or_same = [d for d in dates if d >= previous_date]
-        if newer_or_same:
-            dates = newer_or_same
-    return dates[:limit]
+def discover_candidate_dates(market: dict, previous_date: str | None = None) -> list[str]:
+    return listing_candidates(market,previous_date)[0]
 
 
 def discover_latest_date(market: dict) -> str | None:
@@ -184,7 +203,7 @@ def parse_rate_table(body: str, market: dict, date: str) -> list[dict]:
                 "name_en": name_en,
                 "emoji": emoji,
                 "unit": unit,
-                "arrival": arrival or 0,
+                "arrival": arrival if arrival is not None and 0<=arrival<=1e12 else None,
                 "min": min_p,
                 "max": max_p,
                 "average": avg_p,
@@ -221,6 +240,8 @@ def fetch_market_for_date_allow_empty(market: dict, date: str) -> tuple[list[dic
         if "HTTP Error 404" in message or "HTTP Error 410" in message:
             return [], url
         raise
+    heading=report_heading_date(body)
+    if heading is not None and heading!=date:return [],url
     return parse_rate_table(body, market, date), url
 
 
@@ -232,10 +253,19 @@ def fetch_market_for_date(market: dict, date: str) -> tuple[list[dict], str]:
 
 
 def find_latest_populated(market: dict, previous_date: str | None = None) -> tuple[str, list[dict], str] | None:
-    for date in discover_candidate_dates(market, previous_date):
-        records, url = fetch_market_for_date_allow_empty(market, date)
-        if records:
-            return date, records, url
+    dates,body,listing_url=listing_candidates(market,previous_date)
+    heading=report_heading_date(body)
+    cached=parse_rate_table(body,market,heading) if heading and (not previous_date or heading>=previous_date) else []
+    failed=False
+    for date in dates:
+        if cached and date==heading:return date,cached,listing_url
+        try:records,url=fetch_market_for_date_allow_empty(market,date)
+        except (OSError,RuntimeError,ValueError):
+            failed=True
+            continue
+        if records:return date,records,url
+    if cached:return heading,cached,listing_url
+    if failed:raise RuntimeError("APMC dated reports unavailable")
     return None
 
 

@@ -47,6 +47,12 @@ def sugar_url(source):
     if os.getenv("KRISHIGO_SUGAR_AUTOMATIC")!="enabled" or not os.getenv("KRISHIGO_SUGAR_RIGHTS_REFERENCE","").strip():
         raise ValueError("automatic source disabled")
     suffix="WHOLESALE" if source=="sugar-wholesale" else "TENDERS"
+    mode=os.getenv("KRISHIGO_SUGAR_"+suffix+"_FORMAT","json")
+    if mode=="html":
+        from native_market.sugar import URLS,UNITS
+        if os.getenv("KRISHIGO_SUGAR_"+suffix+"_UNIT") not in UNITS:raise ValueError("confirmed quotation unit required")
+        return URLS[source]
+    if mode!="json":raise ValueError("unsupported sugar format")
     url=os.getenv("KRISHIGO_SUGAR_"+suffix+"_URL","")
     p=urlsplit(url)
     # Operator-configured licensed normalized JSON feed only; no browser URL, redirects or userinfo.
@@ -56,15 +62,21 @@ def sugar_url(source):
 
 def fetch_sugar(source):
     url=sugar_url(source)
-    headers={"Accept":"application/json","User-Agent":"KrishiGo-DataSync/1.0"}
+    suffix="WHOLESALE" if source=="sugar-wholesale" else "TENDERS"
+    html_mode=os.getenv("KRISHIGO_SUGAR_"+suffix+"_FORMAT","json")=="html"
+    headers={"Accept":"text/html,application/xhtml+xml" if html_mode else "application/json","User-Agent":"KrishiGo-DataSync/1.0"}
     token=os.getenv("KRISHIGO_SUGAR_API_TOKEN","")
-    if token: headers["Authorization"]="Bearer "+token
+    if token and not html_mode: headers["Authorization"]="Bearer "+token
     opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
     with opener.open(urllib.request.Request(url,headers=headers),timeout=30) as r:
-        if r.status!=200 or r.headers.get_content_type()!="application/json":
+        expected=("text/html","application/xhtml+xml") if html_mode else ("application/json",)
+        if r.status!=200 or r.headers.get_content_type() not in expected:
             raise ValueError("invalid licensed source response")
         raw=r.read(MAX+1)
     if len(raw)>MAX: raise ValueError("oversize")
+    if html_mode:
+        from native_market.sugar import parse
+        return parse(raw.decode("utf-8-sig"),source,os.environ["KRISHIGO_SUGAR_"+suffix+"_UNIT"],dt.datetime.now(TZ).date())
     data=json.loads(raw)
     if not isinstance(data,dict) or data.get("ok") is not True or not isinstance(data.get("data"),dict):
         raise ValueError("invalid licensed envelope")
@@ -155,7 +167,7 @@ def normalize(payload, source, market=None, today=None):
     data=payload["data"]; raw=data.get("records")
     if not isinstance(raw,list) or not 0<len(raw)<=25000:
         raise ValueError("empty or oversized dataset")
-    if source=="national" and (len(raw)>=2000 or data.get("count")!=len(raw)):
+    if source=="national" and data.get("count")!=len(raw):
         raise ValueError("possibly truncated national dataset")
     if source=="pune" and data.get("meta",{}).get("records")!=len(raw):
         raise ValueError("incomplete Pune snapshot")
@@ -191,11 +203,19 @@ def normalize(payload, source, market=None, today=None):
               "tender_id":label(r,"tender_id") if source=="sugar-tenders" else None,
               "payment_date":label(r,"payment_date",True) if source=="sugar-tenders" else None,
               "lifting_date":label(r,"lifting_date",True) if source=="sugar-tenders" else None,
-              "arrival":None}
+              "arrival":number(r["arrival"]) if source=="pune" and r.get("arrival") is not None else None}
+        if source=="sugar-tenders" and "rate_ex_gst" in r:
+            item.update({k:label(r,k,True) for k in ("mill_code","state_zone","season","tender_number")})
+            item["rate_ex_gst"]=number(r["rate_ex_gst"]);item["gst_amount"]=number(r["gst_amount"])
+            if abs(item["rate_ex_gst"]+item["gst_amount"]-price)>0.011:raise ValueError("inconsistent GST")
         for field in ("payment_date","lifting_date"):
             if item[field] is not None and dt.date.fromisoformat(item[field]).isoformat()!=item[field]:
                 raise ValueError("invalid deadline")
         key=json.dumps([market_id,feed,commodity,item["commodity_mr"],item["variety"],item["grade"],unit,date,item["tax_basis"],item["tender_id"]],ensure_ascii=False)
+        # APMC may publish several observations for the same named crop/unit.
+        # Preserve distinct native rows, not synthetic grades or averages.
+        if source=="pune" and r.get("market_slug")==feed:
+            key=json.dumps([key,lo,hi,price,item["arrival"]],ensure_ascii=False)
         if key in result and result[key]!=item:
             raise ValueError("conflicting duplicate")
         result[key]=item
@@ -298,7 +318,20 @@ def run(root,source,market=None,file=None,approve=False,scheduled=False):
             if file is None:
                 if source=="pune":rows=native_pune(root)
                 elif source=="national":raise ValueError("use native national batch scheduler")
-                else:rows=normalize(fetch(source,market),source,market)
+                else:
+                    rows=normalize(fetch(source,market),source,market)
+                    suffix="WHOLESALE" if source=="sugar-wholesale" else "TENDERS"
+                    if os.getenv("KRISHIGO_SUGAR_"+suffix+"_FORMAT","json")=="html" and (root/(key+".json")).exists():
+                        # Rolling reports omit mills/cities that did not publish today.
+                        # Preserve previous valid observations and original dates per missing market.
+                        old=snapshot(root/(key+".json"),key)["records"]
+                        latest={}
+                        for row in rows:latest[row["market_id"]]=max(latest.get(row["market_id"],""),row["report_date"])
+                        prior={}
+                        for row in old:prior[row["market_id"]]=max(prior.get(row["market_id"],""),row["report_date"])
+                        rows=[r for r in rows if r["report_date"]>=prior.get(r["market_id"],"")]+[r for r in old if latest.get(r["market_id"],"")<prior[r["market_id"]]]
+                        if len(rows)>25000:raise ValueError("oversized rolling report")
+                        rows=sorted(rows,key=lambda r:(r["market_id"],r["report_date"],r["grade"] or "",r["tender_id"] or ""))
             else:
                 rows=normalize(manual(file,source),source,market)
                 if not approve:

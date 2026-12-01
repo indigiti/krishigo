@@ -14,7 +14,8 @@ def inspect(root,public):
     result["activation_marker_private"]=safe(state/"activation.json")
     result["account_roster_private"]=safe(state/"accounts.json")
     result["json_directory_private_writable"]=safe(state/"json",True)
-    result["markets_directory_private_writable"]=safe(state/"markets",True)
+    market=Path(os.getenv("KRISHIGO_MARKET_DATA_DIR") or (root/"market-state" if (root/"market-state").is_dir() else state/"markets"))
+    result["markets_directory_private_writable"]=safe(market,True) and market!=public and public not in market.parents and market not in public.parents
     try:result["activation_marker_valid"]=result["activation_marker_private"] and json.loads((state/"activation.json").read_text())=={"schema":1,"active":True}
     except (OSError,ValueError):result["activation_marker_valid"]=False
     try:

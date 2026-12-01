@@ -20,7 +20,7 @@ BACKEND = (
     'src/Json/Services.php', 'src/Json/Store.php', 'src/Json/WorkflowRepository.php', 'src/Json/RecordGuid.php', 'src/Json/FarmWorkspace.php',
     'src/Json/Queue.php', 'src/Json/ModuleDrafts.php', 'src/Json/LiveMandi.php',
     'src/Json/InputContracts.php', 'src/Json/Inputs.php',
-    'src/Json/MarketData.php', 'src/Json/PublicMarket.php', 'src/Json/MarketSync.php', 'src/Json/MarketFallback.php', 'src/Json/PunePhpFallback.php', 'bin/market_launch.py', 'bin/market_import.py', 'bin/market_sync.py', 'bin/native_market/__init__.py', 'bin/native_market/pune.py', 'bin/native_market/national.py', 'bin/native_market/config.json', 'bin/native_market/commodity_map.json',
+    'src/Json/MarketData.php', 'src/Json/MarketRuntime.php', 'bin/market_runtime.py', 'src/Json/PublicMarket.php', 'src/Json/MarketSync.php', 'src/Json/MarketFallback.php', 'src/Json/PunePhpFallback.php', 'bin/market_launch.py', 'bin/market_import.py', 'bin/market_sync.py', 'bin/native_market/__init__.py', 'bin/native_market/pune.py', 'bin/native_market/national.py', 'bin/native_market/sugar.py', 'bin/native_market/config.json', 'bin/native_market/commodity_map.json',
     'src/Json/CommodityData.php', 'bin/commodity_import.py', 'bin/provision_runtime.py', 'fixtures/commodity-exchanges.json',
     'fixtures/catalog.json', 'fixtures/module-registry.json', 'fixtures/official-sources.json',
     'fixtures/module-workflow-contracts.json', 'src/Json/Contracts.php',
@@ -94,6 +94,13 @@ if ($kgRoot !== false && $kgPublic !== false && $kgRoot !== $kgPublic &&
     $kgSafeFile = static function(string $p,int $max):bool {
         return is_file($p) && !is_link($p) && realpath($p)===$p && (fileperms($p)&0077)===0 && filesize($p)<=$max;
     };
+    // Independent market storage; existing account settings are not touched.
+    $kgMarketRuntime=realpath($kgRoot.'/api-service/src/Json/MarketRuntime.php');
+    if($kgMarketRuntime===$kgRoot.'/api-service/src/Json/MarketRuntime.php'){
+        require_once $kgMarketRuntime;
+        $kgRequestPath=parse_url((string)($_SERVER['REQUEST_URI']??''),PHP_URL_PATH);
+        \KrishiGo\Json\MarketRuntime::configure($kgRoot,$kgPublic,is_string($kgRequestPath)&&str_starts_with($kgRequestPath,'/krishigo/api/v1/public-markets/'));
+    }
     if (function_exists('putenv') && $kgSafeDir($kgState) && $kgSafeDir($kgState.'/json') && $kgSafeFile($kgMarker,4096) && $kgSafeFile($kgAccounts,262144)) {
         try {
             $kgActivation = json_decode((string)file_get_contents($kgMarker),true,8,JSON_THROW_ON_ERROR);
@@ -111,12 +118,6 @@ if ($kgRoot !== false && $kgPublic !== false && $kgRoot !== $kgPublic &&
                     'KRISHIGO_JSON_TRADE'=>'enabled',
                     'KRISHIGO_JSON_EDITORIAL'=>'enabled',
                     'KRISHIGO_JSON_BOARDS'=>'enabled',
-                    'KRISHIGO_MARKET_DATA_DIR'=>$kgState.'/markets',
-                    'KRISHIGO_MARKET_IMPORT'=>'enabled',
-                    'KRISHIGO_MARKET_SYNC'=>'enabled',
-                    'KRISHIGO_PUBLIC_MARKETS'=>'enabled',
-                    'KRISHIGO_VISITOR_SYNC'=>'enabled',
-                    'KRISHIGO_PHP_MARKET_FALLBACK'=>'enabled',
                 ];
                 // Do not automatically republish existing editorial collections.
                 $kgLibrary=$kgState.'/public-library.json';

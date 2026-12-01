@@ -73,14 +73,27 @@ final class PunePhpFallback {
      }
     }
     if(is_array($entry)){$mr=(string)($entry['mr']??$mr);$en=(string)($entry['en']??$en);}
-    $r=['source'=>'Pune APMC','market_id'=>self::label($feed['market_id']??$feed['slug']),'feed'=>self::label($feed['slug']),'market'=>self::label($feed['market']),'commodity'=>self::label($en),'commodity_mr'=>self::label($mr),'variety'=>null,'grade'=>null,'unit'=>self::label($unit),'currency'=>'INR','report_date'=>$date,'min'=>$lo,'max'=>$hi,'price'=>$price,'price_type'=>'average','tax_basis'=>null,'tender_id'=>null,'payment_date'=>null,'lifting_date'=>null,'arrival'=>null];
-    $key=self::canonical([$r['market_id'],$r['feed'],$r['commodity'],$r['commodity_mr'],null,null,$r['unit'],$date,null,null]);
+    $r=['source'=>'Pune APMC','market_id'=>self::label($feed['market_id']??$feed['slug']),'feed'=>self::label($feed['slug']),'market'=>self::label($feed['market']),'commodity'=>self::label($en),'commodity_mr'=>self::label($mr),'variety'=>null,'grade'=>null,'unit'=>self::label($unit),'currency'=>'INR','report_date'=>$date,'min'=>$lo,'max'=>$hi,'price'=>$price,'price_type'=>'average','tax_basis'=>null,'tender_id'=>null,'payment_date'=>null,'lifting_date'=>null,'arrival'=>self::number($cells->item(2)->textContent)];
+    $key=self::canonical([$r['market_id'],$r['feed'],$r['commodity'],$r['commodity_mr'],null,null,$r['unit'],$date,null,null,$lo,$hi,$price,$r['arrival']]);
     if(isset($valid[$key])&&$valid[$key]!==$r)throw new \RuntimeException();
     $valid[$key]=$r;
    }
    if(count($valid)>count($best))$best=$valid;
   }
   ksort($best,SORT_STRING);return array_values($best);
+ }
+ public static function reportDate(string $html,string $today):?string{
+  if(trim($html)==='')return null;
+  $dom=new \DOMDocument();$old=libxml_use_internal_errors(true);
+  try{if(!$dom->loadHTML('<?xml encoding="UTF-8">'.$html,LIBXML_NONET|LIBXML_NOERROR|LIBXML_NOWARNING))return null;}finally{libxml_clear_errors();libxml_use_internal_errors($old);}
+  $xp=new \DOMXPath($dom);$dates=[];$months=['जाने'=>1,'फेब्रु'=>2,'मार्च'=>3,'एप्रि'=>4,'मे'=>5,'जून'=>6,'जुलै'=>7,'ऑग'=>8,'सप्टें'=>9,'ऑक्टो'=>10,'नोव्हें'=>11,'डिसें'=>12];
+  foreach($xp->query('//h1|//h2|//h3|//h4|//h5|//h6') as $h){
+   if(!preg_match('/बाजारभाव\s*[-–:]?\s*\([^,]+,\s*(\d{1,2})\s+([^\s,.]+)\.?,\s*(\d{4})\s*\)/u',self::clean($h->textContent),$m))continue;
+   foreach($months as $prefix=>$month){if(!str_starts_with($m[2],$prefix))continue;
+    if(checkdate($month,(int)$m[1],(int)$m[3])){$d=sprintf('%04d-%02d-%02d',(int)$m[3],$month,(int)$m[1]);if($d<=$today)$dates[$d]=true;}break;
+   }
+  }
+  return count($dates)===1?array_key_first($dates):null;
  }
  private static function fetch(string $path):string{
   if(!preg_match('~^/bajarbhav/(?:daily-bajarbhav-dates/[a-z0-9-]+|view-daily-bajarbhav/[a-z0-9-]+/\d{4}-\d{2}-\d{2})$~D',$path))throw new \RuntimeException();
@@ -119,11 +132,22 @@ final class PunePhpFallback {
      $today=new \DateTimeImmutable('today',new \DateTimeZone('Asia/Kolkata'));$day=$today->format('Y-m-d');
      $get=$fetch??[self::class,'fetch'];
      $dates=[$day,$today->modify('-1 day')->format('Y-m-d'),$today->modify('-2 days')->format('Y-m-d')];
-     try{$listing=$get('/bajarbhav/daily-bajarbhav-dates/'.$slug);preg_match_all('~/view-daily-bajarbhav/'.preg_quote($slug,'~').'/(\d{4}-\d{2}-\d{2})~',rawurldecode($listing),$matches);$dates=array_merge($dates,$matches[1]??[]);}catch(\Throwable $e){}
+     $cached=[];$heading=null;
+     try{
+      $listing=$get('/bajarbhav/daily-bajarbhav-dates/'.$slug);
+      preg_match_all('~/(?:view|download)-daily-bajarbhav/'.preg_quote($slug,'~').'/(\d{4}-\d{2}-\d{2})~',rawurldecode($listing),$matches);
+      $dates=array_merge($dates,$matches[1]??[]);
+      $heading=self::reportDate($listing,$day);
+      if($heading!==null&&$heading>=$previous){$dates[]=$heading;$cached=self::parse($listing,$feed,$heading,$map);}
+     }catch(\Throwable $e){}
      if($previous!=='')$dates[]=$previous;
      $dates=array_values(array_unique(array_filter($dates,static function($d)use($day,$previous){$v=\DateTimeImmutable::createFromFormat('!Y-m-d',$d);return $v&&$v->format('Y-m-d')===$d&&$d<=$day&&$d>=$previous;})));
      rsort($dates,SORT_STRING);$fresh=[];
-     foreach(array_slice($dates,0,3) as $date){$fresh=self::parse($get('/bajarbhav/view-daily-bajarbhav/'.$slug.'/'.$date),$feed,$date,$map);if($fresh)break;}
+     foreach(array_slice($dates,0,3) as $date){
+      if($cached&&$date===$heading){$fresh=$cached;break;}
+      try{$body=$get('/bajarbhav/view-daily-bajarbhav/'.$slug.'/'.$date);$actual=self::reportDate($body,$day);if($actual!==null&&$actual!==$date)continue;$fresh=self::parse($body,$feed,$date,$map);if($fresh)break;}catch(\Throwable $e){}
+     }
+     if(!$fresh&&$cached)$fresh=$cached;
      if(!$fresh)throw new \RuntimeException();
      $merged=array_merge(array_values(array_filter($rows,static fn($r)=>$r['feed']!==$slug)),$fresh);
      if(count($merged)>25000||(count($rows)>=100&&count($merged)*4<=count($rows)))throw new \RuntimeException();

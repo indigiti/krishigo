@@ -61,6 +61,30 @@ class ImportTests(unittest.TestCase):
             self.assertFalse((root/"sugar-wholesale.json").exists())
             with self.assertRaises(ValueError):m.run(root,"sugar-wholesale",file=f,approve="bad")
             self.assertEqual(m.run(root,"sugar-wholesale",file=f,approve=preview["sha256"])["status"],"imported")
+    def test_chinimandi_html_formats(self):
+        from native_market import sugar
+        today=dt.date(2026,12,1)
+        def table(headers,rows):
+            return "<table><tr>"+"".join("<th>"+x+"</th>" for x in headers)+"</tr>"+"".join("<tr>"+"".join("<td>"+x+"</td>" for x in r)+"</tr>" for r in rows)+"</table>"
+        wholesale=table(["Date",*sugar.CITIES],[["01/12/2026",*["5000"]*9]])
+        out=m.normalize(sugar.parse(wholesale,"sugar-wholesale","quintal",today),"sugar-wholesale",today=today)
+        self.assertEqual(len(out),9)
+        self.assertEqual(next(r for r in out if r["market_id"]=="hyderabad")["grade"],"S-30")
+        h=["Date","Mill Code","Mill Name","Mill Shortname","State Zone","Last Date Of Payment","Lifting Date","Grade","Season","Rate","Rate GST","Rate With GST"]
+        r=["28-11-2026","123","Test mill","TM","Maharashtra","30-11-2026","30-11-2026","M/30","2026-27","5000","250","5250"]
+        for headers,values in [(h,r),([h[0],"Tender number",*h[1:]],[r[0],"T-1",*r[1:]])]:
+            out=m.normalize(sugar.parse(table(headers,[values]),"sugar-tenders","quintal",today),"sugar-tenders",today=today)
+            self.assertEqual(out[0]["mill_code"],"123")
+            self.assertEqual(out[0]["rate_ex_gst"],5000)
+            self.assertEqual(out[0]["gst_amount"],250)
+            self.assertEqual(out[0]["price"],5250)
+            self.assertEqual(out[0]["tender_number"],"T-1" if len(headers)==13 else None)
+        with self.assertRaises(ValueError):sugar.parse(table(h,[r[:-1]+["5000"]]),"sugar-tenders","quintal",today)
+        with self.assertRaises(ValueError):sugar.parse(table(h,[]),"sugar-tenders","quintal",today)
+        with patch.dict(m.os.environ,{"KRISHIGO_SUGAR_AUTOMATIC":"enabled","KRISHIGO_SUGAR_RIGHTS_REFERENCE":"CI-only permission","KRISHIGO_SUGAR_WHOLESALE_FORMAT":"html","KRISHIGO_SUGAR_WHOLESALE_UNIT":"quintal"}):
+            self.assertEqual(m.sugar_url("sugar-wholesale"),sugar.URLS["sugar-wholesale"])
+            with patch.dict(m.os.environ,{"KRISHIGO_SUGAR_WHOLESALE_UNIT":""}):
+                with self.assertRaises(ValueError):m.sugar_url("sugar-wholesale")
     def test_fixed_sources(self):
         with self.assertRaises(ValueError):m.partition("national","../../x")
         with self.assertRaises(ValueError):m.fetch("sugar-wholesale")

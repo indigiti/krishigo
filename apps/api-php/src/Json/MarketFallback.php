@@ -18,6 +18,9 @@ final class MarketFallback {
   if($source==='national')return trim(self::env('KRISHIGO_OGD_API_KEY'))!=='';
   if(!in_array($source,['sugar-wholesale','sugar-tenders'],true))return false;
   $suffix=$source==='sugar-wholesale'?'WHOLESALE':'TENDERS';
+  $mode=self::env('KRISHIGO_SUGAR_'.$suffix.'_FORMAT')?:'json';
+  if($mode==='html')return self::env('KRISHIGO_SUGAR_AUTOMATIC')==='enabled'&&trim(self::env('KRISHIGO_SUGAR_RIGHTS_REFERENCE'))!==''&&in_array(self::env('KRISHIGO_SUGAR_'.$suffix.'_UNIT'),['quintal','kg','tonne','50kg'],true);
+  if($mode!=='json')return false;
   $p=parse_url(self::env('KRISHIGO_SUGAR_'.$suffix.'_URL'));
   return self::env('KRISHIGO_SUGAR_AUTOMATIC')==='enabled'&&trim(self::env('KRISHIGO_SUGAR_RIGHTS_REFERENCE'))!==''&&is_array($p)&&($p['scheme']??'')==='https'&&in_array($p['host']??'',['www.chinimandi.com','chinimandi.com'],true)&&($p['port']??443)===443&&!isset($p['user'])&&!isset($p['pass'])&&!isset($p['fragment'])&&!empty($p['path']);
  }
@@ -63,7 +66,7 @@ final class MarketFallback {
    if(!preg_match('~^/[A-Za-z0-9_./-]+$~D',$python)||!is_executable($python)||!is_file($bin)||is_link($bin)||!function_exists('proc_open'))return self::phpFallback($dir,$source);
    $public=realpath((string)($_SERVER['DOCUMENT_ROOT']??''));if($public===false)return 'unavailable';
    $env=['PATH'=>'/usr/bin:/bin','KRISHIGO_MARKET_DATA_DIR'=>$dir,'KRISHIGO_PUBLIC_ROOT'=>$public,'KRISHIGO_MARKET_IMPORT'=>'enabled','KRISHIGO_MARKET_SYNC'=>'enabled','KRISHIGO_VISITOR_SYNC'=>'enabled'];
-   foreach(['KRISHIGO_OGD_API_KEY','KRISHIGO_SUGAR_AUTOMATIC','KRISHIGO_SUGAR_RIGHTS_REFERENCE','KRISHIGO_SUGAR_WHOLESALE_URL','KRISHIGO_SUGAR_TENDERS_URL','KRISHIGO_SUGAR_API_TOKEN'] as $k){$v=self::env($k);if($v!=='')$env[$k]=$v;}
+   foreach(['KRISHIGO_OGD_API_KEY','KRISHIGO_SUGAR_AUTOMATIC','KRISHIGO_SUGAR_RIGHTS_REFERENCE','KRISHIGO_SUGAR_WHOLESALE_URL','KRISHIGO_SUGAR_TENDERS_URL','KRISHIGO_SUGAR_API_TOKEN','KRISHIGO_SUGAR_WHOLESALE_FORMAT','KRISHIGO_SUGAR_TENDERS_FORMAT','KRISHIGO_SUGAR_WHOLESALE_UNIT','KRISHIGO_SUGAR_TENDERS_UNIT'] as $k){$v=self::env($k);if($v!=='')$env[$k]=$v;}
    $proc=@proc_open([$python,$bin,$lane],[0=>['file','/dev/null','r'],1=>['file','/dev/null','a'],2=>['file','/dev/null','a']],$pipes,dirname($bin),$env);
    if(!is_resource($proc))return self::phpFallback($dir,$source);
    return proc_close($proc)===0?'queued':self::phpFallback($dir,$source);
