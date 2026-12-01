@@ -73,7 +73,7 @@ final class PunePhpFallback {
      }
     }
     if(is_array($entry)){$mr=(string)($entry['mr']??$mr);$en=(string)($entry['en']??$en);}
-    $r=['source'=>'Pune APMC','market_id'=>self::label($feed['market_id']??$feed['slug']),'feed'=>self::label($feed['slug']),'market'=>self::label($feed['market']),'commodity'=>self::label($en),'commodity_mr'=>self::label($mr),'variety'=>null,'grade'=>null,'unit'=>self::label($unit),'currency'=>'INR','report_date'=>$date,'min'=>$lo,'max'=>$hi,'price'=>$price,'price_type'=>'average','tax_basis'=>null,'tender_id'=>null,'payment_date'=>null,'lifting_date'=>null,'arrival'=>null];
+    $r=['source'=>'Pune APMC','market_id'=>self::label($feed['market_id']??$feed['slug']),'feed'=>self::label($feed['slug']),'market'=>self::label($feed['market']),'commodity'=>self::label($en),'commodity_mr'=>self::label($mr),'variety'=>null,'grade'=>null,'unit'=>self::label($unit),'currency'=>'INR','report_date'=>$date,'min'=>$lo,'max'=>$hi,'price'=>$price,'price_type'=>'average','tax_basis'=>null,'tender_id'=>null,'payment_date'=>null,'lifting_date'=>null,'arrival'=>self::number($cells->item(2)->textContent)];
     $key=self::canonical([$r['market_id'],$r['feed'],$r['commodity'],$r['commodity_mr'],null,null,$r['unit'],$date,null,null]);
     if(isset($valid[$key])&&$valid[$key]!==$r)throw new \RuntimeException();
     $valid[$key]=$r;

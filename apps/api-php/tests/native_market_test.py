@@ -14,6 +14,7 @@ class NativeTests(unittest.TestCase):
    with patch.object(pune,"find_latest_populated",side_effect=result):
     core.run(root,"pune");core.run(root,"pune")
    self.assertEqual(len(core.snapshot(root/"pune.json","pune")["records"]),2)
+   self.assertEqual(core.snapshot(root/"pune.json","pune")["records"][0]["arrival"],5)
    with patch.object(pune,"find_latest_populated",return_value=None):
     with self.assertRaises(ValueError):core.run(root,"pune")
    self.assertEqual(len(core.snapshot(root/"pune.json","pune")["records"]),2)

@@ -184,7 +184,7 @@ def parse_rate_table(body: str, market: dict, date: str) -> list[dict]:
                 "name_en": name_en,
                 "emoji": emoji,
                 "unit": unit,
-                "arrival": arrival or 0,
+                "arrival": arrival if arrival is not None and 0<=arrival<=1e12 else None,
                 "min": min_p,
                 "max": max_p,
                 "average": avg_p,

@@ -61,6 +61,7 @@ class FallbackTest(unittest.TestCase):
             self.assertEqual(php(code,file,root,fixture),"imported")
             old=core.snapshot(root/"pune.json","pune")
             self.assertEqual(old["records"][0]["price"],15.25)
+            self.assertEqual(old["records"][0]["arrival"],1)
             self.assertEqual(len(old["records"]),1)
             self.assertEqual(php(code,file,root,fixture),"not_due")
             (root/"pune.status.json").unlink()
