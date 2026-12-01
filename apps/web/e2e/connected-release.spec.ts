@@ -11,7 +11,7 @@ test('connected shell offers 25 routes, localized navigation and no sample dashb
  await page.getByLabel('Navigation language').selectOption('mr');
  await expect(page.locator('.kg-connected-grid button')).toContainText('बाजारभाव');
  await page.getByLabel('Find a module').fill('');
- await page.getByRole('button',{name:'Manage fields'}).click();
+ await page.getByRole('link',{name:/Manage fields/}).click();
  await expect(page).toHaveURL(/\/krishigo\/farm\/$/);
  await expect(page.getByRole('heading',{name:'My farm fields'})).toBeVisible();
  await page.reload();
@@ -40,4 +40,27 @@ test('all five formerly draft-only modules have dedicated screens even during AP
   await expect(page.getByRole('heading',{name:route.heading,exact:true})).toBeVisible();
   await expect(page.getByText('Private planning only. The operational service is not connected.')).toHaveCount(0);
  }
+});
+
+
+test('guest preview is a visual preference, not an account login',async({page})=>{
+ test.skip(process.env.KG_TEST_CONNECTED_RELEASE!=='1','Connected release only');
+ const writes:string[]=[];
+ await page.route('**/api/v1/**',r=>{if(r.request().method()!=='GET')writes.push(r.request().url());return r.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'protected_staging_api_inactive'})});});
+ await page.goto('/krishigo/account/');
+ await expect(page.getByRole('button',{name:'Sign in',exact:true})).toBeDisabled();
+ await expect(page.getByRole('button',{name:'Continue as guest'})).toBeDisabled();
+ await page.getByRole('checkbox',{name:'Temporarily skip login (guest preview)'}).check();
+ await page.getByRole('button',{name:'Continue as guest'}).click();
+ await expect(page).toHaveURL(/\\/krishigo\\/$/);
+ await expect(page.getByRole('heading',{name:'Your agricultural workspace'})).toBeVisible();
+ await expect(page.getByRole('note')).toContainText('Guest preview');
+ await expect(page.locator('.kg-product-hero')).toBeVisible();
+ await page.getByRole('button',{name:'Night theme'}).click();
+ await expect(page.locator('.kg-connected')).toHaveClass(/theme-night/);
+ await page.reload();
+ await expect(page.getByRole('note')).toContainText('Guest preview');
+ await page.getByRole('button',{name:'Exit preview'}).click();
+ await expect(page.getByRole('note')).toHaveCount(0);
+ expect(writes).toEqual([]);
 });
