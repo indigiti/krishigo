@@ -7,6 +7,7 @@ import {moduleName,navCopy,type NavigationLanguage} from './connectedNavigation'
 import {href,currentRoute,navigate,canonicalize} from './urlEngine';
 import RouteBoundary from './RouteBoundary';
 
+const Board = lazy(() => import('./ServiceBoardWorkspace'));
 const Weather = lazy(() => import('./WeatherWorkspace'));
 const Media = lazy(() => import('./MediaWorkspace'));
 const Content = lazy(() => import('./EditorialWorkspace'));
@@ -21,9 +22,10 @@ const Operations = lazy(() => import('./JsonOperations'));
 const Controls = lazy(() => import('./SharedModuleControlPanel'));
 const Drafts = lazy(() => import('./ConnectedModuleDrafts'));
 const domains: Partial<Record<number,DemoDomain>> = {2:'marketplace',3:'buyers',4:'community',5:'editorial',13:'services',21:'plant'};
-const core = [1,2,3,4,5,6,7,8,11,13,16,21];
+const boards=[9,10,12,13,15,17,19,22,24];
+const core = [1,2,3,4,5,6,7,8,9,10,11,12,13,15,16,17,19,21,22,24];
 const contentKinds={5:'news',7:'knowledge',8:'schemes',16:'learning'} as const;
-function depth(id:number) { return id===1?'Source feed · configuration required':id===2||id===3?'User-entered offers · approval required':id===6?'Model forecast · provider activation required':id in contentKinds?'Source-attributed editorial library':core.includes(id)?'Protected pilot workflow':'Private draft only'; }
+function depth(id:number) { return id===1?'Source feed · configuration required':id===2||id===3?'User-entered offers · approval required':id===6?'Model forecast · provider activation required':boards.includes(id)?'Moderated listings · activation required':id in contentKinds?'Source-attributed editorial library':core.includes(id)?'Protected pilot workflow':'Private draft only'; }
 
 /** Separate release entry point: no fixture-backed dashboard, examples or memory workflows. */
 export default function ConnectedJsonApp(){
@@ -76,7 +78,7 @@ export default function ConnectedJsonApp(){
     {route==='operations'&&<Operations/>}
     {route==='admin'&&<Controls/>}
     {mod&&<section key={mod.key}><p className="kg-connected-depth">{depth(mod.id)}</p>
-      {mod.id===1?<><nav aria-label="Mandi sources"><a href={href('mandi-pune')}>Pune APMC</a> · <a href={href('mandi-india')}>National mandi rates</a></nav><Mandi/></>:mod.id===2||mod.id===3?<Trade/>:mod.id===6?<Weather/>:mod.id in contentKinds?<Content kind={contentKinds[mod.id as keyof typeof contentKinds]}/>:mod.id===11?<Inputs/>:domain?<Domain domain={domain}/>:<><h1>{mod.name}</h1><p>Private planning only. The operational service is not connected.</p><Drafts moduleId={mod.id}/></>}
+      {mod.id===1?<><nav aria-label="Mandi sources"><a href={href('mandi-pune')}>Pune APMC</a> · <a href={href('mandi-india')}>National mandi rates</a></nav><Mandi/></>:mod.id===2||mod.id===3?<Trade/>:mod.id===6?<Weather/>:boards.includes(mod.id)?<Board id={mod.id}/>:mod.id in contentKinds?<Content kind={contentKinds[mod.id as keyof typeof contentKinds]}/>:mod.id===11?<Inputs/>:domain?<Domain domain={domain}/>:<><h1>{mod.name}</h1><p>Private planning only. The operational service is not connected.</p><Drafts moduleId={mod.id}/></>}
     </section>}
     </Suspense></RouteBoundary>
    </main>

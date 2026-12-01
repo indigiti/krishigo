@@ -10,6 +10,8 @@ export const domainFields: Record<DemoDomain, Array<{key:string;label:string;kin
 };
 export type ModuleDraftField={key:string;label:string;type:'text'|'integer'|'date'|'enum'|'https_url';max?:number;options?:string[];example:string|number};
 export type ModuleDraftSchema={schema:1;module_id:number;staging_only:true;delivery_enabled:false;purpose:string;roles:string[];fields:ModuleDraftField[]};
+export type BoardSchema={title:string;action:string;fields:Record<string,[string,'text'|'integer'|'date',number]>;can_post:boolean;can_review:boolean;can_request:boolean};
+export type BoardRecord={guid:string;status:string;fields:Record<string,string|number>;is_owner:boolean;direction?:'sent'|'received';created_at:string};
 export type WeatherDay={date:string;temperature_2m_max:number|null;temperature_2m_min:number|null;precipitation_sum:number|null;precipitation_probability_max:number|null;wind_speed_10m_max:number|null};
 export type PrivateMedia={guid:string;name:string;mime:string;bytes:number;sha256:string;created_at:string};
 export type ContentRecord={guid:string;status:string;created_at:string;fields:{title:string;summary:string;source_url:string;source_date:string}};
@@ -39,6 +41,10 @@ export class JsonStagingClient {
  async commodityRates(exchange:string,commodity:string,date:string,offset:number){return this.call<{status:string;count:number;trade_date?:string;report_age_days?:number;items:Array<{commodity:string;symbol:string;contract_id:string;expiry:string;currency:string;quote_unit:string;open:number|null;high:number|null;low:number|null;close:number|null;settlement:number|null;volume:number|null;open_interest:number|null}>}>('GET','/staging/commodities/rates?'+new URLSearchParams({exchange,commodity,date:date||'latest',offset:String(offset)}));}
  async marketRates(partition:string,offset=0){return this.call<{status:string;count:number;imported_at?:string;items:Array<{commodity:string;market:string;price:number;min:number;max:number;unit:string;price_type:string;report_date:string;stale:boolean;source:string;grade?:string;tax_basis?:string;tender_id?:string;payment_date?:string;lifting_date?:string}>}>('GET','/staging/market-data/rates?'+new URLSearchParams({partition,offset:String(offset)}));}
  async marketStatus(partition:string){return this.call<{sources:Record<string,{status:string;attempted_at:string|null;count:number|null}>}>('GET','/staging/market-data/status?'+new URLSearchParams({partition}));}
+ async boardSchema(id:number){return this.call<BoardSchema>('GET','/service-board/'+id+'/schema');}
+ async boardList(id:number,kind:'listings'|'requests',scope='published',page=1){return this.call<{items:BoardRecord[];total?:number;page?:number;limit?:number}>('GET','/service-board/'+id+'/'+kind+'?'+new URLSearchParams({scope,page:String(page)}));}
+ async boardCreate(id:number,kind:'listings'|'requests',body:Record<string,unknown>,key:string){return this.call('POST','/service-board/'+id+'/'+kind,body,key);}
+ async boardAction(id:number,kind:'listings'|'requests',guid:string,action:string,body:Record<string,unknown>){return this.call('POST','/service-board/'+id+'/'+kind+'/'+guid+'/'+action,body);}
  async weatherLocations(){return this.call<{locations:Array<{id:string;name:string}>}>('GET','/weather/locations');}
  async weatherForecast(location:string){return this.call<{location:string;source:string;source_url:string;retrieved_at:string;stale:boolean;days:WeatherDay[];official_alerts_connected:false}>('GET','/weather/forecast?'+new URLSearchParams({location}));}
  async mediaList(){return this.call<{items:PrivateMedia[];used_bytes:number;quota_bytes:number;max_file_bytes:number}>('GET','/account/media');}

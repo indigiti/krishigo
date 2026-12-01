@@ -40,6 +40,12 @@ if ($path === '/api/v1/mandi/daily' && kg_env('KRISHIGO_API_MODE') !== 'producti
     \KrishiGo\Json\LiveMandi::dispatch($method, $_GET);
 }
 
+// Moderated service, job and other nonbinding user listings.
+if (str_starts_with($path,'/api/v1/service-board/')) {
+    require_once dirname(__DIR__).'/src/Json/ServiceBoard.php';
+    \KrishiGo\Json\ServiceBoard::dispatch($method,$path);
+}
+
 // Authorized weather forecast, no fabricated fallback or official alert claims.
 if (str_starts_with($path,'/api/v1/weather/')) {
     require_once dirname(__DIR__).'/src/Json/WeatherApi.php';

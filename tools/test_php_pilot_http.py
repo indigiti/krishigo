@@ -47,6 +47,7 @@ class PilotHTTP(unittest.TestCase):
    KRISHIGO_JSON_EDITORIAL='enabled',
    KRISHIGO_JSON_MEDIA='enabled',
    KRISHIGO_WEATHER_ENABLED='disabled',
+   KRISHIGO_JSON_BOARDS='enabled',
    KRISHIGO_MEDIA_DIR=str(cls.media),
    KRISHIGO_STAGE_ACCOUNTS_FILE=str(cls.accounts),
    KRISHIGO_STAGE_USERNAME='pilot-admin',
@@ -200,4 +201,21 @@ class PilotHTTP(unittest.TestCase):
   code,_=self.request('GET','/account/media/'+guid);self.assertEqual(code,404)
   token=self.sign_in('pilot-farmer')
   code,_=self.request('DELETE','/account/media/'+guid,{},token);self.assertEqual(code,200)
+ def test_rental_board_request_lifecycle(self):
+  farmer=self.sign_in('pilot-farmer')
+  fields={'name':'Test tractor','district':'Pune','rate_inr_day':1200,'available_from':'2027-01-01','description':'Test equipment'}
+  code,new=self.request('POST','/service-board/10/listings',fields,farmer,'board-test-listing-001');self.assertEqual(code,201)
+  guid=new['item']['guid']
+  buyer=self.sign_in('pilot-buyer')
+  code,rows=self.request('GET','/service-board/10/listings');self.assertEqual(code,200);self.assertEqual(rows['total'],0)
+  editor=self.sign_in('pilot-editor')
+  code,_=self.request('POST','/service-board/10/listings/'+guid+'/review',{'decision':'approve','reason':'Test review evidence'},editor);self.assertEqual(code,200)
+  buyer=self.sign_in('pilot-buyer')
+  code,new=self.request('POST','/service-board/10/requests',{'listing_guid':guid,'message':'Test rental quote'},buyer,'board-test-request-001');self.assertEqual(code,201)
+  rid=new['item']['guid'];self.assertFalse(new['binding_booking'])
+  self.sign_in('pilot-admin')
+  code,rows=self.request('GET','/service-board/10/requests');self.assertEqual(code,200);self.assertEqual(rows['total'],0)
+  farmer=self.sign_in('pilot-farmer')
+  code,rows=self.request('GET','/service-board/10/requests');self.assertEqual(code,200);self.assertEqual(rows['total'],1);self.assertNotIn('recipient',rows['items'][0]['fields'])
+  code,row=self.request('POST','/service-board/10/requests/'+rid+'/decision',{'decision':'respond','revision':1,'response':'Test quote reply'},farmer);self.assertEqual(code,200);self.assertEqual(row['item']['status'],'responded')
 if __name__=='__main__':unittest.main()
