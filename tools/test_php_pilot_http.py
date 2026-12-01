@@ -25,12 +25,20 @@ class PilotHTTP(unittest.TestCase):
   package(cls.folder)
   cls.storage=cls.folder/'private'/'runtime'
   cls.storage.mkdir()
+  cls.accounts=cls.folder/'private'/'accounts.json'
+  cls.roster={'schema':1,'accounts':[
+   {'username':'pilot-admin','password_hash':PWD_HASH,'role':'admin','active':True},
+   {'username':'pilot-farmer','password_hash':PWD_HASH,'role':'farmer','active':True},
+   {'username':'pilot-buyer','password_hash':PWD_HASH,'role':'buyer','active':True}]}
+  cls.accounts.write_text(json.dumps(cls.roster));cls.accounts.chmod(0o600)
   sock=socket.socket();sock.bind(('127.0.0.1',0));cls.port=sock.getsockname()[1];sock.close()
   cls.base='http://127.0.0.1:'+str(cls.port)
   env=dict(os.environ,
    KRISHIGO_API_MODE='staging',
    KRISHIGO_STAGE_AUTH='enabled',
    KRISHIGO_JSON_WORKFLOWS='enabled',
+   KRISHIGO_MANDI_ENABLED='disabled',
+   KRISHIGO_STAGE_ACCOUNTS_FILE=str(cls.accounts),
    KRISHIGO_STAGE_USERNAME='pilot-admin',
    KRISHIGO_STAGE_PASSWORD_HASH=PWD_HASH,
    KRISHIGO_STAGE_ROLE='admin',
@@ -51,9 +59,10 @@ class PilotHTTP(unittest.TestCase):
   cls.process.terminate();cls.process.wait(timeout=5);cls.temp.cleanup()
  def setUp(self):
   self.client=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
- def request(self,method,path,payload=None,csrf=None):
+ def request(self,method,path,payload=None,csrf=None,key=None):
   headers={'Content-Type':'application/json','Accept':'application/json'}
   if csrf:headers['X-CSRF-Token']=csrf
+  if key:headers['Idempotency-Key']=key
   req=urllib.request.Request(self.base+'/krishigo/api/v1'+path,method=method,headers=headers,
      data=None if payload is None else json.dumps(payload).encode())
   try:
@@ -78,7 +87,34 @@ class PilotHTTP(unittest.TestCase):
   code,modules=self.request('GET','/admin/module-controls')
   self.assertEqual(code,200)
   self.assertEqual(len(modules['modules']),25)
+  code,mandi=self.request('GET','/mandi/daily')
+  self.assertEqual(code,503)
+  self.assertEqual(mandi['error'],'mandi_feed_disabled')
   code,unknown=self.request('GET','/not-a-real-endpoint')
   self.assertEqual(code,404)
   self.assertEqual(unknown['error'],'not_found')
+ def sign_in(self,name):
+  self.client=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+  code,csrf=self.request('GET','/auth/csrf');self.assertEqual(code,200)
+  code,login=self.request('POST','/auth/login',{'username':name,'password':PWD},csrf['csrf_token'])
+  self.assertEqual(code,200);return login['csrf_token']
+ def test_farm_fields_persist_and_isolate(self):
+  base='/staging/farm-fields'
+  token=self.sign_in('pilot-farmer')
+  fields={'name':'test plot','district':'Pune','crop':'Onion','area_sqm':500}
+  code,new=self.request('POST',base,fields,token,'farm-http-test-key-0001')
+  self.assertEqual(code,201);record=new['item'];identifier=record['id']
+  code,mine=self.request('GET',base+'?page=1');self.assertEqual(code,200);self.assertEqual(mine['total'],1)
+  admin=self.sign_in('pilot-admin')
+  code,other=self.request('GET',base);self.assertEqual(code,200);self.assertEqual(other['total'],0)
+  code,_=self.request('PATCH',base+'/'+str(identifier),dict(fields,revision=1),admin);self.assertEqual(code,404)
+  self.sign_in('pilot-buyer')
+  code,_=self.request('GET',base);self.assertEqual(code,403)
+  token=self.sign_in('pilot-farmer')
+  code,changed=self.request('PATCH',base+'/'+str(identifier),dict(fields,revision=1,crop='Tomato'),token)
+  self.assertEqual(code,200);self.assertEqual(changed['item']['fields']['revision'],2)
+  code,_=self.request('PATCH',base+'/'+str(identifier),dict(fields,revision=1),token);self.assertEqual(code,409)
+  code,archived=self.request('PATCH',base+'/'+str(identifier),dict(fields,revision=2,status='archived'),token)
+  self.assertEqual(code,200);self.assertEqual(archived['item']['fields']['status'],'archived')
+  code,_=self.request('GET',base+'?page=0');self.assertEqual(code,422)
 if __name__=='__main__':unittest.main()

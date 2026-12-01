@@ -17,8 +17,8 @@ BACKEND = (
     'public/index.php', 'src/Core.php',
     'src/Modules/Registry.php',
     'src/Json/Api.php', 'src/Json/Doctor.php',
-    'src/Json/Services.php', 'src/Json/Store.php',
-    'src/Json/Queue.php', 'src/Json/ModuleDrafts.php',
+    'src/Json/Services.php', 'src/Json/Store.php', 'src/Json/WorkflowRepository.php', 'src/Json/FarmWorkspace.php',
+    'src/Json/Queue.php', 'src/Json/ModuleDrafts.php', 'src/Json/LiveMandi.php',
     'src/Json/InputContracts.php', 'src/Json/Inputs.php',
     'src/Json/MarketData.php', 'bin/market_import.py',
     'src/Json/CommodityData.php', 'bin/commodity_import.py', 'fixtures/commodity-exchanges.json',
@@ -45,6 +45,13 @@ if ($root === false || !is_dir($root) || !is_dir($root . '/api-service')) {
     http_response_code(503);
     header('Content-Type: application/json');
     echo '{"error":"private_runtime_unavailable"}';
+    exit;
+}
+$public = realpath((string)($_SERVER['DOCUMENT_ROOT'] ?? ''));
+if ($public === false || $root === $public || str_starts_with($root, $public . DIRECTORY_SEPARATOR)) {
+    http_response_code(503);
+    header('Content-Type: application/json');
+    echo '{"error":"private_root_must_be_outside_document_root"}';
     exit;
 }
 $file = realpath($root . '/api-service/public/index.php');
@@ -81,10 +88,15 @@ DirectoryIndex index.php
 </IfModule>
 '''
 
-def package(destination: Path) -> dict:
+def package(destination: Path, connected: bool = False) -> dict:
     destination = destination.resolve()
     if destination == SRC.resolve() or SRC.resolve() in destination.parents:
         raise ValueError('Output must not be inside API source')
+    from package_staging import DIST
+    marker = '<meta name="krishigo-build" content="connected-json">'
+    marked = marker in (DIST / 'index.html').read_text(encoding='utf-8')
+    if marked != connected:
+        raise ValueError('Frontend build mode does not match protected package mode')
     info = package_static(destination)
     public = destination / 'public'
     private = destination / 'private' / 'api-service'
@@ -116,6 +128,12 @@ def package(destination: Path) -> dict:
         'requiresProtectedHostAcceptance': True,
         'database': 'none',
     })
+    if connected:
+        meta.update({'version': 'm30-connected-json-candidate', 'dataMode': 'connected-json',
+                     'providerVerification': 'required', 'operationalStatus': 'protected-pilot'})
+        (public / 'STAGING_ONLY.txt').write_text(
+            'Protected JSON candidate. No database, real commerce or diagnosis. '
+            'Mandi provider requires separate authorized host configuration.\n', encoding='utf-8')
     (destination / 'RELEASE.json').write_text(json.dumps(meta, indent=2)+'\n')
     return {'destination': str(destination), 'private_files': len(BACKEND),
             'public_api_bootstrap': 'public/api/v1/index.php',
@@ -125,5 +143,6 @@ def package(destination: Path) -> dict:
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--connected', action='store_true')
     args = parser.parse_args()
-    print(json.dumps(package(args.output), indent=2))
+    print(json.dumps(package(args.output, connected=args.connected), indent=2))

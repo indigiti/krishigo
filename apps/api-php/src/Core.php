@@ -60,10 +60,43 @@ function kg_json_input(int $max = 2048): array {
     if (!is_array($data) || (array_is_list($data) && preg_match('/^\\{\\s*\\}$/D', trim($raw)) !== 1)) kg_json(422, ['error' => 'object_required']);
     return $data;
 }
+/** Optional host-provisioned roster, outside the document root, no public registration. */
+function kg_stage_accounts(): ?array {
+    $path=kg_env('KRISHIGO_STAGE_ACCOUNTS_FILE');
+    if($path==='') return null;
+    $real=realpath($path);$public=realpath((string)($_SERVER['DOCUMENT_ROOT']??''));
+    if($real===false || $public===false || is_link($path) || !is_file($real) ||
+       $real===$public || str_starts_with($real,$public.DIRECTORY_SEPARATOR) ||
+       filesize($real)>262144 || (fileperms($real)&0077)!==0) throw new RuntimeException('accounts_unavailable');
+    try {$doc=json_decode((string)file_get_contents($real),true,16,JSON_THROW_ON_ERROR);}
+    catch(JsonException $e){throw new RuntimeException('accounts_unavailable');}
+    if(!is_array($doc)||($doc['schema']??null)!==1||!is_array($doc['accounts']??null)||
+       !array_is_list($doc['accounts'])||count($doc['accounts'])>500)throw new RuntimeException('accounts_unavailable');
+    $out=[];
+    foreach($doc['accounts'] as $row){
+        if(!is_array($row))throw new RuntimeException('accounts_unavailable');
+        $name=$row['username']??null;$hash=$row['password_hash']??null;$role=$row['role']??null;
+        if(!is_string($name)||!preg_match('/^[a-z][a-z0-9_.-]{2,79}$/D',$name)||isset($out[$name])||
+           !is_string($hash)||!in_array(password_get_info($hash)['algoName'],['bcrypt','argon2i','argon2id'],true)||
+           !in_array($role,['farmer','buyer','fpo','editor','admin'],true)||!is_bool($row['active']??null))
+            throw new RuntimeException('accounts_unavailable');
+        $out[$name]=['name'=>$name,'hash'=>$hash,'role'=>$role,'active'=>$row['active']];
+    }
+    return $out;
+}
+function kg_stage_account(string $username): ?array {
+    try {$accounts=kg_stage_accounts();}catch(RuntimeException $e){return null;}
+    if($accounts!==null)return $accounts[$username]??null;
+    if(!hash_equals(kg_env('KRISHIGO_STAGE_USERNAME'),$username))return null;
+    $role=kg_env('KRISHIGO_STAGE_ROLE');
+    if(!in_array($role,['farmer','buyer','fpo','editor','admin'],true))$role='farmer';
+    return ['name'=>$username,'hash'=>kg_env('KRISHIGO_STAGE_PASSWORD_HASH'),'role'=>$role,'active'=>true];
+}
 function kg_stage_auth_enabled(): bool {
-    return kg_env('KRISHIGO_STAGE_AUTH') === 'enabled'
-        && kg_env('KRISHIGO_STAGE_USERNAME') !== ''
-        && kg_env('KRISHIGO_STAGE_PASSWORD_HASH') !== '';
+    if(kg_env('KRISHIGO_STAGE_AUTH')!=='enabled')return false;
+    try {if(kg_env('KRISHIGO_STAGE_ACCOUNTS_FILE')!=='')return count(kg_stage_accounts()??[])>0;}
+    catch(RuntimeException $e){return false;}
+    return kg_env('KRISHIGO_STAGE_USERNAME')!=='' && kg_env('KRISHIGO_STAGE_PASSWORD_HASH')!=='';
 }
 function kg_identity(): ?array {
     kg_begin_session();
@@ -71,6 +104,11 @@ function kg_identity(): ?array {
     $id = $_SESSION['identity'] ?? null;
     if (!is_array($id) || !is_string($id['role'] ?? null) || !is_string($id['name'] ?? null)) return null;
     if (!in_array($id['role'], ['farmer', 'buyer', 'fpo', 'editor', 'admin'], true)) return null;
+    $account=kg_stage_account($id['name']);
+    if(!$account||!$account['active']||$account['role']!==$id['role']||
+       !hash_equals(hash('sha256',$account['hash']),(string)($_SESSION['credential_revision']??''))){
+        unset($_SESSION['identity'],$_SESSION['credential_revision']);return null;
+    }
     return ['name' => $id['name'], 'role' => $id['role'], 'demo' => true];
 }
 function kg_require_roles(array $roles): array {

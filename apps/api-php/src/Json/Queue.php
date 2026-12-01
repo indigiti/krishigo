@@ -128,7 +128,7 @@ final class Queue {
   });
  }
  /** Manual, bounded batch. May read counts, never send messages, trade or run subprocesses. */
- public function process(Store $store,int $max=3):array{
+ public function process(WorkflowRepository $store,int $max=3):array{
   $processed=0;$failed=0;
   for($i=0;$i<min(3,max(1,$max));$i++){
    $job=$this->lease();if($job===null)break;
