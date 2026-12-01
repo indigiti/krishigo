@@ -11,7 +11,7 @@ export const domainFields: Record<DemoDomain, Array<{key:string;label:string;kin
 export type ModuleDraftField={key:string;label:string;type:'text'|'integer'|'date'|'enum'|'https_url';max?:number;options?:string[];example:string|number};
 export type ModuleDraftSchema={schema:1;module_id:number;staging_only:true;delivery_enabled:false;purpose:string;roles:string[];fields:ModuleDraftField[]};
 export type DemoIdentity = {name:string;role:string;demo:boolean}|null;
-export type DemoRecord={id:number;owner:string;status:string;fields:Record<string,string|number>;created_at:string};
+export type DemoRecord={id:number;guid?:string;owner:string;status:string;fields:Record<string,string|number>;created_at:string};
 export type QueueJob={id:number;kind:string;status:string;attempts:number;max_attempts:number;created_at:string;result?:Record<string,unknown>;last_error?:string};
 export type QueueHealth={ok:boolean;database:'none';counts:Record<string,number>;recovered:boolean};
 const base=(import.meta.env.VITE_JSON_API_BASE_URL||'/api/v1').replace(/\/$/,'');
@@ -56,7 +56,7 @@ export class JsonStagingClient {
   return this.call<{demo:true;private:true;item:DemoRecord}>('POST',`/staging/module-drafts/${moduleId}`,{title,note,details},crypto.randomUUID());
  }
  async pending(domain:DemoDomain){return this.call<{pending:DemoRecord[]}>('GET',`/staging/admin/records/${domain}`);}
- async decide(domain:DemoDomain,id:number,decision:'approve'|'reject'){
+ async decide(domain:DemoDomain,id:number|string,decision:'approve'|'reject'){
   return this.call<{item:DemoRecord}>('POST',`/staging/admin/records/${domain}/${id}/review`,{decision});
  }
  async inputCapabilities(){return this.call<{staging_only:true;collections:string[];real_ocr:false;generative_ai:false;verified_external_feeds:false}>('GET','/staging/inputs/capabilities');}
@@ -64,15 +64,15 @@ export class JsonStagingClient {
  async inputList(kind:string,mine:boolean){return this.call<{staging_only:true;items:DemoRecord[];private:boolean}>('GET','/staging/inputs/records/'+encodeURIComponent(kind)+(mine?'?mine=1':''));}
  async inputCreate(kind:string,fields:Record<string,string>){return this.call<{staging_only:true;item:DemoRecord;external_publication:false}>('POST','/staging/inputs/records/'+encodeURIComponent(kind),fields,crypto.randomUUID());}
  async inputPending(kind:string){return this.call<{staging_only:true;pending:DemoRecord[]}>('GET','/staging/inputs/admin/'+encodeURIComponent(kind));}
- async inputReview(kind:string,id:number,decision:'approve'|'reject',reason:string){return this.call<{staging_only:true;item:DemoRecord;regulatory_certification:false}>('POST','/staging/inputs/admin/'+encodeURIComponent(kind)+'/'+id+'/review',{decision,reason});}
+ async inputReview(kind:string,id:number|string,decision:'approve'|'reject',reason:string){return this.call<{staging_only:true;item:DemoRecord;regulatory_certification:false}>('POST','/staging/inputs/admin/'+encodeURIComponent(kind)+'/'+id+'/review',{decision,reason});}
  async inputSearch(q:string,assistant=false){return this.call<{staging_only:true;results:Array<{kind:string;id:number;title:string;summary:string;source_url:string;source_date:string;status:string}>;answer:string;generative_ai:false}>('GET','/staging/inputs/'+(assistant?'assistant':'search')+'?q='+encodeURIComponent(q));}
  async inputAlerts(batch:string){return this.call<{staging_only:true;matches:Array<{status:string;fields:Record<string,string>}>;official_recall_feed_connected:false;notifications_sent:false}>('GET','/staging/inputs/alerts?batch='+encodeURIComponent(batch));}
   async inputWatchAlerts(){return this.call<{staging_only:true;alerts:Array<{watch_id:number;recall:Record<string,string>;reviewed_demo:true}>;in_app_only:true;email_sent:false;whatsapp_sent:false}>('GET','/staging/inputs/watch-alerts');}
  async inputRegulatoryUpdates(since=''){return this.call<{staging_only:true;updates:Array<{id:number;fields:Record<string,string>;status:string}>;live_source_monitoring:false}>('GET','/staging/inputs/regulatory-updates'+(since?'?since='+encodeURIComponent(since):''));}
- async inputDeleteWatch(id:number){return this.call<{deleted:true}>('DELETE','/staging/inputs/records/watches/'+id,{});}
+ async inputDeleteWatch(id:number|string){return this.call<{deleted:true}>('DELETE','/staging/inputs/records/watches/'+id,{});}
   async farmFields(page=1){return this.call<{items:DemoRecord[];page:number;limit:number;total:number}>('GET','/staging/farm-fields?page='+page);}
  async createFarmField(fields:Record<string,unknown>,key:string){return this.call<{item:DemoRecord}>('POST','/staging/farm-fields',fields,key);}
- async updateFarmField(id:number,fields:Record<string,unknown>){return this.call<{item:DemoRecord}>('PATCH','/staging/farm-fields/'+id,fields);}
+ async updateFarmField(id:number|string,fields:Record<string,unknown>){return this.call<{item:DemoRecord}>('PATCH','/staging/farm-fields/'+id,fields);}
  async doctor(){return this.call<{schema:number;ok:boolean;status:'healthy'|'attention';checks:Array<{id:string;severity:'ok'|'attention'|'critical';message:string}>;summary:{diagnostic_domains:number;enabled_diagnostic_domains:number;restored_snapshots:number;queue_pending:number;queue_failed:number;queue_dead:number;available_private_storage_mb:number|null};database:'none';generated_at:string}>('GET','/staging/operations/doctor');}
  async health(){return this.call<{domains:Record<string,{records:number;pending:number;enabled:boolean;recovered:boolean}>;database:string}>('GET','/staging/workflows/health');}
  async queue(){return this.call<{items:QueueJob[];health:QueueHealth}>('GET','/staging/jobs');}

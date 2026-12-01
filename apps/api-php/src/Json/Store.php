@@ -10,6 +10,7 @@ use RuntimeException;
  * This is NOT a durable production transaction engine.
  */
 require_once __DIR__.'/WorkflowRepository.php';
+require_once __DIR__.'/RecordGuid.php';
 final class Store implements WorkflowRepository {
     private const DOMAINS = ['marketplace','buyers','community','plant','services','editorial'];
     // Isolated module-11 repositories. Existing workflow health and domain routes stay unchanged.
@@ -42,7 +43,7 @@ final class Store implements WorkflowRepository {
             !is_int($data['next_id'] ?? null) || $data['next_id'] < 1 || $data['next_id'] > 10000000 ||
             !is_array($data['records'] ?? null) || !array_is_list($data['records']) ||
             count($data['records']) > 500) return null;
-        $seen = [];
+        $seen = []; $guids = [];
         foreach ($data['records'] as $record) {
             if (!is_array($record) || !is_int($record['id'] ?? null) ||
                 $record['id'] < 1 || $record['id'] >= $data['next_id'] ||
@@ -54,6 +55,10 @@ final class Store implements WorkflowRepository {
                 !is_string($record['request_hash'] ?? null) ||
                 !preg_match('/^[a-f0-9]{64}$/D', $record['request_hash'])) return null;
             $seen[$record['id']] = true;
+            if (array_key_exists('guid',$record)) {
+                if (!RecordGuid::valid($record['guid']) || isset($guids[$record['guid']])) return null;
+                $guids[$record['guid']]=true;
+            }
             if (count($record['fields']) > 12) return null;
             if (isset($record['review']) && (!is_array($record['review']) ||
                 !is_string($record['review']['by']??null) || strlen($record['review']['by'])>100 ||
@@ -130,7 +135,17 @@ final class Store implements WorkflowRepository {
         if ($fp === false) throw new RuntimeException('JSON_LOCK_FAILED');
         try {
             if (!flock($fp, LOCK_EX)) throw new RuntimeException('JSON_LOCK_FAILED');
-            return $action($this->state($domain));
+            $state=$this->state($domain);
+            $changed=false;$used=[];
+            foreach($state['doc']['records'] as $row)if(isset($row['guid']))$used[$row['guid']]=true;
+            foreach($state['doc']['records'] as &$row){
+                if(isset($row['guid']))continue;
+                do{$id=RecordGuid::create();}while(isset($used[$id]));
+                $row['guid']=$id;$used[$id]=true;$changed=true;
+            }
+            unset($row);
+            if($changed)$this->persist($domain,$state['doc']);
+            return $action($state);
         } finally { flock($fp, LOCK_UN); fclose($fp); }
     }
 
@@ -162,10 +177,10 @@ final class Store implements WorkflowRepository {
     }
 
     /** Find a private case by owner, not by untrusted browser assertions. */
-    public function owned(string $domain, int $id, string $owner): array {
+    public function owned(string $domain, int|string $id, string $owner): array {
         return $this->synchronized($domain, function(array $state) use ($id,$owner) {
             foreach($state['doc']['records'] as $record) {
-                if($record['id']===$id && hash_equals($record['owner'],$owner))
+                if(RecordGuid::matches($record,$id) && hash_equals($record['owner'],$owner))
                     return self::visible($record);
             }
             throw new RuntimeException('RECORD_NOT_FOUND');
@@ -185,6 +200,7 @@ final class Store implements WorkflowRepository {
             if (count($doc['records']) >= 500) throw new RuntimeException('JSON_CAPACITY_REACHED');
             $record = [
                 'id'=>$doc['next_id']++,
+                'guid'=>RecordGuid::create(),
                 'owner'=>$owner,
                 'status'=>'pending-demo',
                 'fields'=>$fields,
@@ -197,11 +213,11 @@ final class Store implements WorkflowRepository {
         });
     }
 
-    public function review(string $domain, int $id, string $decision, ?string $reviewer = null, ?string $reason = null): array {
+    public function review(string $domain, int|string $id, string $decision, ?string $reviewer = null, ?string $reason = null): array {
         return $this->synchronized($domain, function(array $state) use ($domain,$id,$decision,$reviewer,$reason) {
             $doc=$state['doc'];
             foreach ($doc['records'] as &$record) {
-                if ($record['id'] !== $id) continue;
+                if (!RecordGuid::matches($record,$id)) continue;
                 if ($record['status'] !== 'pending-demo') throw new RuntimeException('ALREADY_REVIEWED');
                 $record['status'] = $decision === 'approve' ? 'reviewed-demo' : 'rejected-demo';
                 if ($reviewer !== null && $reason !== null) {
@@ -218,11 +234,11 @@ final class Store implements WorkflowRepository {
     }
 
     /** Delete a caller-owned private staging record (e.g., revoke batch-watch consent). */
-    public function deleteOwned(string $domain, int $id, string $owner): bool {
+    public function deleteOwned(string $domain, int|string $id, string $owner): bool {
         return $this->synchronized($domain, function(array $state) use ($domain,$id,$owner) {
             $doc=$state['doc'];
             foreach($doc['records'] as $index=>$record) {
-                if($record['id']!==$id)continue;
+                if(!RecordGuid::matches($record,$id))continue;
                 if(!hash_equals($record['owner'],$owner))throw new RuntimeException('RECORD_NOT_FOUND');
                 array_splice($doc['records'],$index,1);
                 $this->persist($domain,$doc);
@@ -244,11 +260,11 @@ final class Store implements WorkflowRepository {
     }
 
     /** Owner-scoped optimistic update; fields are validated by the domain service. */
-    public function updateOwned(string $domain,int $id,string $owner,int $expected,array $fields): array {
+    public function updateOwned(string $domain,int|string $id,string $owner,int $expected,array $fields): array {
         return $this->synchronized($domain,function(array $state) use($domain,$id,$owner,$expected,$fields){
             $doc=$state['doc'];
             foreach($doc['records'] as &$record){
-                if($record['id']!==$id || !hash_equals($record['owner'],$owner)) continue;
+                if(!RecordGuid::matches($record,$id) || !hash_equals($record['owner'],$owner)) continue;
                 if(($record['fields']['revision']??1)!==$expected) throw new RuntimeException('REVISION_CONFLICT');
                 if(($record['fields']['status']??'active')==='archived') throw new RuntimeException('REVISION_CONFLICT');
                 $record['fields']=$fields+['revision'=>$expected+1];

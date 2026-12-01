@@ -98,7 +98,7 @@ final class Api {
                     if(!preg_match('/^[A-Za-z0-9_-]{16,64}$/D',$key))\kg_json(422,['error'=>'idempotency_key_required']);
                     $fields=$service->validate($domain,\kg_json_input(2048));
                     if($domain==='plant' && isset($fields['followup_of'])) {
-                        $original=$repo->owned('plant',$fields['followup_of'],$identity['name']);
+                        $original=$repo->owned('plant',RecordGuid::route((string)$fields['followup_of']),$identity['name']);
                         if(isset($original['fields']['followup_of']))\kg_json(422,['error'=>'followup_must_link_to_original_case']);
                     }
                     $result=$repo->create($domain,$identity['name'],$fields,$key);
@@ -113,7 +113,7 @@ final class Api {
                 if($domain==='plant')\kg_json(403,['error'=>'private_records_only']);
                 \kg_json(200,['demo'=>true,'pending'=>$repo->records($domain,null,true)['items']]);
             }
-            if(preg_match('~^/api/v1/staging/admin/records/([a-z]+)/([1-9][0-9]{0,8})/review$~D',$path,$match)){
+            if(preg_match('~^/api/v1/staging/admin/records/([a-z]+)/('.RecordGuid::ROUTE.')/review$~D',$path,$match)){
                 if($method!=='POST')\kg_json(405,['error'=>'method_not_allowed']);
                 \kg_require_roles(['editor','admin']);
                 $domain=$match[1];$service->assertEnabled($domain);
@@ -121,7 +121,7 @@ final class Api {
                 \kg_check_csrf();self::throttle();
                 $body=\kg_json_input(256);
                 if(!in_array($body['decision']??null,['approve','reject'],true))\kg_json(422,['error'=>'decision_required']);
-                $record=$repo->review($domain,(int)$match[2],$body['decision']);
+                $record=$repo->review($domain,RecordGuid::route($match[2]),$body['decision']);
                 \kg_json(200,['demo'=>true,'published_externally'=>false,'item'=>$record]);
             }
             \kg_json(404,['error'=>'not_found']);

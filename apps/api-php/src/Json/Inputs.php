@@ -111,10 +111,10 @@ final class Inputs {
                 \kg_json(200,['staging_only'=>true,'updates'=>$updates,
                     'live_source_monitoring'=>false,'in_app_only'=>true]);
             }
-            if(preg_match('~^/api/v1/staging/inputs/records/watches/([1-9][0-9]{0,8})$~D',$path,$revoke)){
+            if(preg_match('~^/api/v1/staging/inputs/records/watches/('.RecordGuid::ROUTE.')$~D',$path,$revoke)){
                 if($method!=='DELETE')\kg_json(405,['error'=>'method_not_allowed']);
                 \kg_check_csrf();self::throttle();
-                $store->deleteOwned('input-watches',(int)$revoke[1],$user['name']);
+                $store->deleteOwned('input-watches',RecordGuid::route($revoke[1]),$user['name']);
                 \kg_json(200,['staging_only'=>true,'deleted'=>true,'notifications_sent'=>false]);
             }
             if($method==='GET'&&$path===$root.'/alerts'){
@@ -153,7 +153,7 @@ final class Inputs {
                 }
                 \kg_json(405,['error'=>'method_not_allowed']);
             }
-            if(preg_match('~^/api/v1/staging/inputs/admin/([a-z]+)(?:/([1-9][0-9]{0,8})/review)?$~D',$path,$matches)){
+            if(preg_match('~^/api/v1/staging/inputs/admin/([a-z]+)(?:/('.RecordGuid::ROUTE.')/review)?$~D',$path,$matches)){
                 $kind=$matches[1];InputContracts::fields($kind);
                 \kg_require_roles(self::MODERATORS);
                 if(InputContracts::isPrivate($kind)&&!in_array($kind,['ocr','plans','expert'],true))
@@ -168,7 +168,7 @@ final class Inputs {
                     if(!in_array($decision,['approve','reject'],true)||!is_string($reason)||
                         strlen(trim($reason))<10||strlen($reason)>300)
                         \kg_json(422,['error'=>'review_reason_required']);
-                    $row=$store->review('input-'.$kind,(int)$matches[2],$decision,$user['name'],trim($reason));
+                    $row=$store->review('input-'.$kind,RecordGuid::route($matches[2]),$decision,$user['name'],trim($reason));
                     \kg_json(200,['staging_only'=>true,'item'=>$row,
                         'regulatory_certification'=>false,'externally_published'=>false]);
                 }

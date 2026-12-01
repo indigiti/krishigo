@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import {jsonStagingClient} from '../infrastructure/jsonStagingClient';
-export default function MarketImports({staff}:{staff:boolean}){
- const [partition,setPartition]=useState('pune'),[market,setMarket]=useState('');
+export default function MarketImports({staff,initialPartition='pune'}:{staff:boolean;initialPartition?:string}){
+ const [partition,setPartition]=useState(initialPartition),[market,setMarket]=useState('');
  const [offset,setOffset]=useState(0),[result,setResult]=useState<Awaited<ReturnType<typeof jsonStagingClient.marketRates>>|null>(null);
  const [status,setStatus]=useState<Awaited<ReturnType<typeof jsonStagingClient.marketStatus>>|null>(null);
  const [busy,setBusy]=useState(false),[error,setError]=useState('');

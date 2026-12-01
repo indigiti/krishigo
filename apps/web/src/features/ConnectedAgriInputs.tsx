@@ -17,7 +17,7 @@ export default function ConnectedAgriInputs(){
  useEffect(()=>{if(user&&specs[kind])void refresh().catch(e=>setNote(String(e)))},[user,specs,kind,mode]);
  const authenticate=(e:FormEvent)=>{e.preventDefault();void perform(async()=>{setUser(await jsonStagingClient.login(login.u,login.p));setSpecs((await jsonStagingClient.inputSchemas()).schemas);setLogin({u:'',p:''})})};
  const save=(e:FormEvent)=>{e.preventDefault();void perform(async()=>{const body:Record<string,string>={};for(const f of specs[kind].fields)body[f.key]=fields[f.key]||'';await jsonStagingClient.inputCreate(kind,body);setFields({});setMode('mine');await refresh(kind,'mine');setNote('Protected demo draft saved. No external action.')})};
- const decide=(r:DemoRecord,d:'approve'|'reject')=>void perform(async()=>{await jsonStagingClient.inputReview(kind,r.id,d,reason);await refresh(kind,'review');setNote('Staging decision only; not legal certification.')});
+ const decide=(r:DemoRecord,d:'approve'|'reject')=>void perform(async()=>{await jsonStagingClient.inputReview(kind,r.guid??r.id,d,reason);await refresh(kind,'review');setNote('Staging decision only; not legal certification.')});
  return <section className="surface-card agri-panel agri-connected">
  <div className="section-eyebrow">P1–P4 · AUTHENTICATED JSON PILOT</div><h2>Connected inputs operations</h2>
  <p>Protected staging records, editorial review, farm logs, supplier quotes, and evidence search. No real OCR, registration verification, sales or AI advice.</p>
@@ -34,7 +34,7 @@ export default function ConnectedAgriInputs(){
  <button className="btn btn-primary" disabled={busy}>Save protected draft</button></form>}
  {mode==='review'&&<label className="agri-review-reason">Review reason (min. 10 characters)<textarea maxLength={300} value={reason} onChange={e=>setReason(e.target.value)}/></label>}
  <h3>{mode==='review'?'Pending':'Records'} · {records.length}</h3>{records.map(r=><div className="agri-record" key={r.id}><strong>#{r.id} · {r.status}</strong>{Object.entries(r.fields).map(([k,v])=><p key={k}>{k}: {v}</p>)}
- {kind==='watches'&&mode==='mine'&&<button className="btn btn-soft" disabled={busy} onClick={()=>void perform(async()=>{await jsonStagingClient.inputDeleteWatch(r.id);await refresh();setWatchAlerts([]);setNote('Batch watch removed; in-app consent revoked.')})}>Remove this watch</button>}
+ {kind==='watches'&&mode==='mine'&&<button className="btn btn-soft" disabled={busy} onClick={()=>void perform(async()=>{await jsonStagingClient.inputDeleteWatch(r.guid??r.id);await refresh();setWatchAlerts([]);setNote('Batch watch removed; in-app consent revoked.')})}>Remove this watch</button>}
  {mode==='review'&&<div><button disabled={busy||reason.trim().length<10} onClick={()=>decide(r,'approve')}>Review as demo</button> <button disabled={busy||reason.trim().length<10} onClick={()=>decide(r,'reject')}>Reject</button></div>}</div>)}
  <form className="agri-search-form" onSubmit={e=>{e.preventDefault();void perform(async()=>{const r=await jsonStagingClient.inputSearch(query,true);setEvidence(r.results);setNote(r.answer)})}}><h3>Source-grounded search</h3><input aria-label="Search staged sources" required minLength={2} maxLength={80} value={query} onChange={e=>setQuery(e.target.value)}/><button className="btn btn-soft" disabled={busy}>Search</button>
  {evidence.map((r,i)=><div className="agri-record" key={i}><strong>{r.title}</strong><p>{r.summary}</p><a href={r.source_url} target="_blank" rel="noopener noreferrer">Submitted source</a></div>)}</form>

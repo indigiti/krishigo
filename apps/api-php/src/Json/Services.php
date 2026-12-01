@@ -73,7 +73,7 @@ final class Services {
             $out['price_per_kg']=$price;
         }
         if($domain==='plant' && array_key_exists('followup_of',$input)) {
-            if(!is_int($input['followup_of']) || $input['followup_of']<1)throw new RuntimeException('FIELD_INVALID');
+            if(!(is_int($input['followup_of']) && $input['followup_of']>0) && !RecordGuid::valid($input['followup_of']))throw new RuntimeException('FIELD_INVALID');
             $out['followup_of']=$input['followup_of'];
         }
         if($domain==='editorial'&&!in_array($out['category'],['News','Guide','Scheme','Learning'],true))throw new RuntimeException('FIELD_INVALID');

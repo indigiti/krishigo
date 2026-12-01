@@ -70,7 +70,7 @@ export default function ConnectedDomainPanel({domain}:{domain:DemoDomain}){
    const val=(fields[field.key] || (field.key==='category'?'News':'')).trim();
    data[field.key]=field.kind==='number'?Number(val):val;
   }
-  if(domain==='plant' && followup)data.followup_of=Number(followup);
+  if(domain==='plant' && followup)data.followup_of=/^\d+$/.test(followup)?Number(followup):followup;
   void action(async()=>{
    await jsonStagingClient.create(domain,data);setFields({});setFollowup('');
    await refresh();
@@ -87,7 +87,7 @@ export default function ConnectedDomainPanel({domain}:{domain:DemoDomain}){
  }
  function moderate(record:DemoRecord,decision:'approve'|'reject'){
   void action(async()=>{
-   await jsonStagingClient.decide(domain,record.id,decision);await refresh();
+   await jsonStagingClient.decide(domain,record.guid??record.id,decision);await refresh();
   },'Review decision saved only in the staging JSON store.');
  }
  const visible=records.filter(r=>JSON.stringify(r.fields).toLowerCase().includes(search.toLowerCase()));
@@ -124,7 +124,7 @@ export default function ConnectedDomainPanel({domain}:{domain:DemoDomain}){
      {domain==='plant'&&<label>Link to existing case (optional)
       <select aria-label="Follow-up case" value={followup} onChange={e=>setFollowup(e.target.value)}>
        <option value="">New standalone case</option>
-       {cases.map(c=><option key={c.id} value={c.id}>Case #{c.id} · {c.fields.crop}</option>)}
+       {cases.map(c=><option key={c.id} value={c.guid??c.id}>Case #{c.id} · {c.fields.crop}</option>)}
       </select></label>}
      <button className="btn btn-primary" disabled={working||!canPost}>{cfg.action}<ArrowRight size={16}/></button>
      {domain==='buyers'&&<button className="btn btn-soft" disabled={working} onClick={findMatches} type="button"><Search size={15}/> Find reviewed produce matches</button>}
