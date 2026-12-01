@@ -14,7 +14,7 @@ from package_staging import ROOT
 
 SRC = ROOT / 'apps' / 'api-php'
 BACKEND = (
-    'public/index.php', 'src/Core.php', 'src/Json/AccountApi.php', 'src/Json/PersonalWorkspace.php', 'src/Json/TradeApi.php', 'src/Json/EditorialContent.php', 'src/Json/MediaApi.php', 'src/Json/WeatherApi.php', 'src/Json/ServiceBoard.php', 'src/Json/CivicWorkflows.php', 'src/Json/CropHistory.php', 'src/Json/KnowledgeAssistant.php',
+    'public/index.php', 'src/Core.php', 'src/Json/AccountApi.php', 'src/Json/RuntimeHealth.php', 'bin/runtime_check.py', 'src/Json/PersonalWorkspace.php', 'src/Json/TradeApi.php', 'src/Json/EditorialContent.php', 'src/Json/MediaApi.php', 'src/Json/WeatherApi.php', 'src/Json/ServiceBoard.php', 'src/Json/CivicWorkflows.php', 'src/Json/CropHistory.php', 'src/Json/KnowledgeAssistant.php',
     'src/Modules/Registry.php',
     'src/Json/Api.php', 'src/Json/Doctor.php',
     'src/Json/Services.php', 'src/Json/Store.php', 'src/Json/WorkflowRepository.php', 'src/Json/RecordGuid.php', 'src/Json/FarmWorkspace.php',
@@ -110,6 +110,7 @@ if ($kgRoot !== false && $kgPublic !== false && $kgRoot !== $kgPublic &&
                     'KRISHIGO_JSON_REGISTRATION'=>'enabled',
                     'KRISHIGO_JSON_TRADE'=>'enabled',
                     'KRISHIGO_JSON_EDITORIAL'=>'enabled',
+                    'KRISHIGO_PUBLIC_LIBRARY'=>'enabled',
                     'KRISHIGO_JSON_BOARDS'=>'enabled',
                     'KRISHIGO_MARKET_DATA_DIR'=>$kgState.'/markets',
                     'KRISHIGO_MARKET_IMPORT'=>'enabled',

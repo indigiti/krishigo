@@ -226,6 +226,11 @@ if (in_array($method,['GET','HEAD'],true)) {
 if ($method === 'OPTIONS') kg_json(405, ['error' => 'cross_origin_not_supported'], ['Allow' => 'GET, HEAD, POST, PUT, PATCH, DELETE']);
 
 if (in_array($method, ['GET','HEAD'], true)) {
+    if (kg_connected_release() && $path === '/api/v1/ready') {
+        require_once dirname(__DIR__).'/src/Json/RuntimeHealth.php';
+        $ready=\KrishiGo\Json\RuntimeHealth::ready();
+        kg_json($ready?200:503,['ok'=>$ready,'service'=>'krishigo-api']);
+    }
     if ($path === '/healthz') kg_json(200, ['ok' => true, 'service' => 'krishigo-api']);
     if (kg_connected_release() && in_array($path,['/api/v1/status','/api/v1/capabilities'],true))kg_json(200,[
         'ok'=>true,'mode'=>'connected-json','database'=>'none','fixtures'=>false,
@@ -260,6 +265,10 @@ if (in_array($method, ['GET','HEAD'], true)) {
     }
 
     if ($path === '/api/v1/auth/csrf') {
+        if(kg_connected_release()){
+            require_once dirname(__DIR__).'/src/Json/RuntimeHealth.php';
+            if(!\KrishiGo\Json\RuntimeHealth::ready())kg_json(503,['error'=>'account_service_unavailable']);
+        }
         kg_json(200, ['csrf_token' => kg_csrf_token(), 'staging_only' => true]);
     }
     if ($path === '/api/v1/auth/me') {
