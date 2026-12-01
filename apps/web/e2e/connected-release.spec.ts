@@ -250,3 +250,31 @@ test('public sugar benchmarks survive licensed feed outage without mislabeling m
  await expect(page.getByRole('region',{name:'Public sugar benchmarks'})).toHaveCount(0);
  await expect(page.getByText(/Mill tender reports are not connected/)).toBeVisible();
 });
+
+test('Pune date defaults to India today, falls back to last report, and respects manual date selection',async({page})=>{
+ test.skip(process.env.KG_TEST_CONNECTED_RELEASE!=='1','Connected release only');
+ const istDate=(time:number)=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(time));
+ const now=Date.now(),today=istDate(now),yesterday=istDate(now-86400000),older=istDate(now-172800000);
+ const base={market_id:'main-market-yard',market_name:'CI Pune',name_en:'CI crop',unit:'kg',min:100,max:200,average:150};
+ let current=false;
+ await page.route('**/api/v1/**',r=>r.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'market_storage_or_configuration_unavailable'})}));
+ await page.route('**/krushiworld/api/v1/latest',r=>{
+  const rows=[{...base,date:yesterday},{...base,date:older,average:130},{...base,date:yesterday,average:999},...(current?[{...base,date:today,average:170}]:[])];
+  return r.fulfill({contentType:'application/json',body:JSON.stringify({ok:true,data:{meta:{records:rows.length},records:rows}})});
+ });
+ await page.goto('/krishigo/mandi/pune/');
+ const date=page.getByLabel('Observation date');
+ await expect(date).toHaveValue(yesterday);
+ await expect(page.getByText(/Today's report is not yet available/)).toBeVisible();
+ await expect(page.getByText(/1 source rows excluded/)).toBeVisible();
+ await expect(page.getByRole('cell',{name:'₹150',exact:true})).toBeVisible();
+ await expect(page.getByRole('cell',{name:'₹999',exact:true})).toHaveCount(0);
+ await date.fill(older);
+ await expect(page.getByRole('cell',{name:'₹130',exact:true})).toBeVisible();
+ current=true;
+ await page.getByRole('button',{name:'Refresh data'}).click();
+ await expect(date).toHaveValue(older);
+ await page.getByRole('button',{name:'Auto latest'}).click();
+ await expect(date).toHaveValue(today);
+ await expect(page.getByRole('cell',{name:'₹170',exact:true})).toBeVisible();
+});
