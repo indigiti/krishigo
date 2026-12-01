@@ -45,6 +45,8 @@ final class MarketData {
             if(($doc['schema']??null)!==1||($doc['partition']??null)!==$key||!is_array($doc['records']??null)||!$doc['records']||!is_string($doc['imported_at']??null))throw new \RuntimeException();
             $records=$doc['records'];$historyLimited=false;
             if($history==='1')[$records,$historyLimited]=self::tenderHistory($dir,$records);
+            // Secondary reports require independent public-display authorization.
+            if($publicRead&&$key==='sugar-tenders')$records=array_values(array_filter($records,static fn($r)=>self::publicTenderAllowed($r)));
             $snapshotId=hash('sha256',json_encode($records,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE));
             $items=array_slice($records,(int)$offset,(int)$limit);
             $today=new \DateTimeImmutable('today',new \DateTimeZone('Asia/Kolkata'));
@@ -60,6 +62,15 @@ final class MarketData {
             \kg_json(200,['status'=>'published_snapshot','demo'=>false,'live_quote'=>false,'imported_at'=>$doc['imported_at'],'count'=>count($records),'items'=>$items,'sync'=>$sync,'snapshot_id'=>$snapshotId,'history_limited'=>$historyLimited]);
         }catch(\Throwable $e){\kg_json(503,['error'=>'market_data_unavailable']);}
     }
+    private static function publicTenderAllowed(array $row):bool{
+        $source=$row['source']??'';
+        if($source==='ChiniMandi tenders')return true;
+        $providers=['eBuySugar tenders'=>'ebuysugar','WeBuySugar tenders'=>'webuysugar','SugarMart tenders'=>'sugarmart'];
+        if(!isset($providers[$source]))return false;
+        $provider=$providers[$source];
+        $allowed=array_map('trim',explode(',',\kg_env('KRISHIGO_TENDER_PUBLIC_PROVIDERS')));
+        return in_array($provider,$allowed,true)&&trim(\kg_env('KRISHIGO_TENDER_'.strtoupper($provider).'_RIGHTS_REFERENCE'))!=='';
+    }
     /** Read only bounded archives already published by the approved importer.
      * Current rows win exact duplicate identities; distinct dated quotes stay separate.
      * Do not follow links or expose paths, filenames or provider credentials.
@@ -69,7 +80,7 @@ final class MarketData {
         $add=static function(array $records)use(&$rows,&$limited):void{
             foreach($records as $row){
                 if(!is_array($row)||!is_string($row['tender_id']??null)||!is_string($row['market_id']??null)||!is_string($row['report_date']??null))throw new \RuntimeException();
-                $identity=hash('sha256',json_encode([$row['market_id'],$row['tender_id'],$row['report_date'],$row['grade']??null,$row['unit']??null,$row['price']??null,$row['tax_basis']??null,$row['payment_date']??null,$row['lifting_date']??null],JSON_THROW_ON_ERROR));
+                $identity=hash('sha256',json_encode([$row['source']??null,$row['market_id'],$row['tender_id'],$row['report_date'],$row['grade']??null,$row['unit']??null,$row['price']??null,$row['tax_basis']??null,$row['payment_date']??null,$row['lifting_date']??null],JSON_THROW_ON_ERROR));
                 if(isset($rows[$identity]))continue;
                 if(count($rows)>=25000){$limited=true;break;}
                 $rows[$identity]=$row;
