@@ -20,7 +20,8 @@ function marketId(x:unknown){const id=str(x);if(!/^[a-z0-9-]{1,110}$/.test(id))t
 async function read(path:string,signal?:AbortSignal){
  const timeout=AbortSignal.timeout(15000);
  const res=await fetch(ROOT+path,{method:'GET',credentials:'same-origin',redirect:'error',cache:'no-store',signal:signal?AbortSignal.any([signal,timeout]):timeout,headers:{Accept:'application/json'}});
- if(!res.ok||!res.headers.get('content-type')?.toLowerCase().includes('application/json'))throw Error('Published market service unavailable');
+ if(!res.headers.get('content-type')?.toLowerCase().includes('application/json'))throw Error('market_api_invalid_response');
+ if(!res.ok)throw Error(res.status===503?'market_runtime_unavailable':'market_api_unavailable');
  const reader=res.body?.getReader();if(!reader)throw Error('Missing published report');
  const decoder=new TextDecoder();let size=0,raw='';
  try{for(;;){const x=await reader.read();if(x.done)break;size+=x.value.byteLength;if(size>16*1024*1024)throw Error('Published report exceeds size limit');raw+=decoder.decode(x.value,{stream:true});}raw+=decoder.decode();}
@@ -34,7 +35,6 @@ export function normalizePublished(body:unknown,selected?:string):PublishedRepor
  if(!Array.isArray(rows)||rows.length>25000)throw Error('Invalid published record count');
  const count=selected?data.count:object(data.meta).records;
  if(count!==rows.length)throw Error('Incomplete source response');
- if(selected&&rows.length>=2000)throw Error('Market report may be truncated');
  const items:PublishedRate[]=rows.map(value=>{
   const r=object(value),id=marketId(r.market_id);
   if(selected&&id!==selected)throw Error('Mismatched market');

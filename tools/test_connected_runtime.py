@@ -46,6 +46,10 @@ class ConnectedRuntime(unittest.TestCase):
     else:self.fail('PHP server unavailable')
     self.assertEqual(code,503)
     self.assertEqual(request('/ready')[0],503)
+    code,market=request('/public-markets/latest');self.assertEqual(code,200);self.assertEqual(market['data']['records'],[])
+    self.assertTrue((private/'market-state').is_dir())
+    self.assertFalse((private/'host-state').exists())
+    self.assertEqual(request('/auth/csrf')[0],503)
     spec=importlib.util.spec_from_file_location('provision_runtime',private/'api-service/bin/provision_runtime.py');module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
     password='CI-'+secrets.token_hex(16)
     with patch.dict(os.environ,env,clear=True):
@@ -74,7 +78,7 @@ class ConnectedRuntime(unittest.TestCase):
     code,report=request('/public-markets/latest');self.assertEqual(code,200);self.assertEqual(report['data']['records'],[])
     self.assertEqual(request('/public-markets/mandis/invalid/rates')[0],404)
     # Only the published allowlisted fields may leave private storage.
-    markets=private/'host-state/markets'
+    markets=private/'market-state'
     row={'market_id':'main-market-yard','market':'CI Market','commodity':'CI Onion','unit':'kg','report_date':'2025-01-01','min':10,'max':20,'price':15,'price_type':'average','source':'Pune APMC','private_test_field':'must not leak'}
     (markets/'pune.json').write_text(json.dumps({'schema':1,'partition':'pune','records':[row]}))
     code,report=request('/public-markets/latest');self.assertEqual(code,200)
@@ -95,6 +99,8 @@ class ConnectedRuntime(unittest.TestCase):
     self.assertEqual(answer['sources'],[]);self.assertFalse(answer['generated'])
     marker=private/'host-state/activation.json';marker.chmod(0o644)
     self.assertEqual(request('/auth/csrf')[0],503)
+    self.assertEqual(request('/public-markets/latest')[0],200)
+    self.assertEqual(request('/public-markets/latest')[1]['data']['records'][0]['average'],15)
    finally:
     server.terminate();server.wait(timeout=5)
 

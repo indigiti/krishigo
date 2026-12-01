@@ -155,7 +155,7 @@ def normalize(payload, source, market=None, today=None):
     data=payload["data"]; raw=data.get("records")
     if not isinstance(raw,list) or not 0<len(raw)<=25000:
         raise ValueError("empty or oversized dataset")
-    if source=="national" and (len(raw)>=2000 or data.get("count")!=len(raw)):
+    if source=="national" and data.get("count")!=len(raw):
         raise ValueError("possibly truncated national dataset")
     if source=="pune" and data.get("meta",{}).get("records")!=len(raw):
         raise ValueError("incomplete Pune snapshot")
@@ -191,7 +191,7 @@ def normalize(payload, source, market=None, today=None):
               "tender_id":label(r,"tender_id") if source=="sugar-tenders" else None,
               "payment_date":label(r,"payment_date",True) if source=="sugar-tenders" else None,
               "lifting_date":label(r,"lifting_date",True) if source=="sugar-tenders" else None,
-              "arrival":None}
+              "arrival":number(r["arrival"]) if source=="pune" and r.get("arrival") is not None else None}
         for field in ("payment_date","lifting_date"):
             if item[field] is not None and dt.date.fromisoformat(item[field]).isoformat()!=item[field]:
                 raise ValueError("invalid deadline")

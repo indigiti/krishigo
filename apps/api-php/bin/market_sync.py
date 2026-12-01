@@ -75,14 +75,10 @@ def tick(root, runner=core.run, now=None,national_only=False,visitor=False):
 
 def main():
     try:
-        # Use the same explicit provisioning marker as the PHP runtime; never override host flags.
-        private=Path(__file__).resolve().parents[2];state=private/"host-state"
-        marker=state/"activation.json"
-        if marker.is_file() and not marker.is_symlink() and not state.is_symlink() and state.stat().st_mode&0o077==0 and marker.stat().st_mode&0o077==0 and core.read(marker)=={"schema":1,"active":True}:
-            os.environ.setdefault("KRISHIGO_MARKET_DATA_DIR",str(state/"markets"))
-            os.environ.setdefault("KRISHIGO_PUBLIC_ROOT",str(private.parent.parent/"public_html"))
-            os.environ.setdefault("KRISHIGO_MARKET_IMPORT","enabled")
-            os.environ.setdefault("KRISHIGO_MARKET_SYNC","enabled")
+        from market_runtime import configure
+        private=Path(__file__).resolve().parents[2]
+        public=Path(os.getenv("KRISHIGO_PUBLIC_ROOT",str(private.parent.parent/"public_html"))).resolve(strict=True)
+        configure(private,public,create=True)
         if os.getenv("KRISHIGO_MARKET_IMPORT")!="enabled" or os.getenv("KRISHIGO_MARKET_SYNC")!="enabled":raise ValueError("disabled")
         os.umask(0o077)
         import argparse

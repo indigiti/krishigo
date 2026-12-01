@@ -24,6 +24,14 @@ final class PublicMarket {
    $dir=is_string($configured)&&$configured!==''?realpath($configured):false;
    if($dir===false||!is_dir($dir)||$dir===$public||str_starts_with($dir,$public.DIRECTORY_SEPARATOR)||str_starts_with($public,$dir.DIRECTORY_SEPARATOR)||(fileperms($dir)&0077)!==0)throw new \RuntimeException();
    $base='/krishigo/api/v1/public-markets';
+   if($path===$base.'/status'){
+    $states=[];foreach(['pune','national','sugar-wholesale','sugar-tenders'] as $source){
+     $file=$dir.'/'.$source.'.status.json';$s=[];if(is_file($file)&&!is_link($file)&&filesize($file)<=65536){try{$s=json_decode((string)file_get_contents($file),true,12,JSON_THROW_ON_ERROR);}catch(\Throwable $e){}}
+     $states[$source]=['configured'=>MarketFallback::enabled($source),'last_result'=>in_array($s['status']??null,['imported','unchanged','failed'],true)?$s['status']:null,'last_checked_at'=>is_string($s['attempted_at']??null)&&strtotime($s['attempted_at'])!==false?$s['attempted_at']:null];
+    }
+    $coverage=0;if(is_file($dir.'/pune.json')){$p=self::read($dir.'/pune.json');$coverage=count(array_unique(array_column($p['records']??[],'feed')));}
+    self::send(200,['ok'=>true,'pune_feeds_published'=>$coverage,'pune_feeds_configured'=>19,'sources'=>$states]);
+   }
    if($path===$base.'/markets'){
     $file=$dir.'/national-directory.json';$markets=[];
     if(is_file($file)){
@@ -48,7 +56,7 @@ final class PublicMarket {
     foreach($doc['records'] as $r){
      if(!is_array($r)||($key!=='pune'&&($r['market_id']??null)!==$key))throw new \RuntimeException();
      // Explicit projection: never forward arbitrary JSON fields.
-     $records[]=['market_id'=>$r['market_id'],'market_name'=>$r['market'],'name_en'=>$r['commodity'],'name_mr'=>$r['commodity_mr']??null,'variety'=>$r['variety']??null,'grade'=>$r['grade']??null,'unit'=>$r['unit'],'date'=>$r['report_date'],'min'=>$r['min'],'max'=>$r['max'],'average'=>$r['price'],'price_type'=>$r['price_type'],'source'=>$r['source']??null];
+     $records[]=['market_id'=>$r['market_id'],'market_name'=>$r['market'],'name_en'=>$r['commodity'],'name_mr'=>$r['commodity_mr']??null,'variety'=>$r['variety']??null,'grade'=>$r['grade']??null,'unit'=>$r['unit'],'date'=>$r['report_date'],'min'=>$r['min'],'max'=>$r['max'],'average'=>$r['price'],'price_type'=>$r['price_type'],'arrival'=>$r['arrival']??null,'source'=>$r['source']??null];
     }
     $stamp=$doc['imported_at']??null;
    }
