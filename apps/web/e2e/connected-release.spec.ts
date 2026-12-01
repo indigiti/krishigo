@@ -278,3 +278,30 @@ test('Pune date defaults to India today, falls back to last report, and respects
  await expect(date).toHaveValue(today);
  await expect(page.getByRole('cell',{name:'₹170',exact:true})).toBeVisible();
 });
+
+test('tender intelligence selects latest report, filters mill and exports approved observations',async({page})=>{
+ test.skip(process.env.KG_TEST_CONNECTED_RELEASE!=='1','Connected release only');
+ const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(Date.now()-86400000));
+ const older=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(Date.now()-172800000));
+ const row={market:'CI Mill A',commodity:'Sugar',source:'ChiniMandi tenders',unit:'quintal',grade:'M-30',season:'2026-27',state_zone:'Maharashtra',mill_code:'123',price_type:'quoted',tax_basis:'inclusive',report_date:day,rate_ex_gst:5000,gst_amount:250,price:5250,min:5250,max:5250,tender_id:'ci-a',payment_date:today,lifting_date:today,stale:false};
+ await page.route('**/api/v1/**',r=>r.fulfill({status:503,contentType:'application/json',body:'{}'}));
+ await page.route('**/staging/market-data/rates?*',r=>{
+  const archive=new URL(r.request().url()).searchParams.get('history')==='1';
+  const items=[row,{...row,market:'CI Mill B',mill_code:'456',tender_id:'ci-b'},...(archive?[{...row,report_date:older,tender_id:'ci-old'}]:[])];
+  return r.fulfill({contentType:'application/json',body:JSON.stringify({status:'published_snapshot',count:items.length,items,snapshot_id:'ci'})});
+ });
+ await page.goto('/krishigo/sugar/tenders/');
+ await expect(page.getByLabel('Observation date')).toHaveValue(day);
+ await expect(page.getByText(/Today's report is not yet available/)).toBeVisible();
+ await expect(page.getByRole('cell',{name:'₹5,250',exact:false})).toHaveCount(2);
+ await page.getByLabel('Mill',{exact:true}).selectOption('CI Mill A');
+ await expect(page.getByRole('cell',{name:'₹5,250',exact:false})).toHaveCount(1);
+ await page.getByLabel(/Price at or below/).fill('5300');
+ await expect(page.getByText(/1 price matches/)).toBeVisible();
+ const download=page.waitForEvent('download');await page.getByRole('button',{name:'Export CSV'}).click();expect((await download).suggestedFilename()).toBe('krishigo-sugar-tenders.csv');
+ await page.getByLabel('Include archived reports').check();
+ await expect(page.getByRole('img',{name:'Daily minimum quoted sugar price history'})).toBeVisible();
+ await page.getByLabel('Observation date').fill(older);
+ await expect(page.getByRole('cell',{name:older,exact:false})).toBeVisible();
+});
