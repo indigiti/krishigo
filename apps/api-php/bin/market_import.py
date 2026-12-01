@@ -196,6 +196,10 @@ def normalize(payload, source, market=None, today=None):
             if item[field] is not None and dt.date.fromisoformat(item[field]).isoformat()!=item[field]:
                 raise ValueError("invalid deadline")
         key=json.dumps([market_id,feed,commodity,item["commodity_mr"],item["variety"],item["grade"],unit,date,item["tax_basis"],item["tender_id"]],ensure_ascii=False)
+        # APMC may publish several observations for the same named crop/unit.
+        # Preserve distinct native rows, not synthetic grades or averages.
+        if source=="pune" and r.get("market_slug")==feed:
+            key=json.dumps([key,lo,hi,price,item["arrival"]],ensure_ascii=False)
         if key in result and result[key]!=item:
             raise ValueError("conflicting duplicate")
         result[key]=item

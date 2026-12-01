@@ -50,6 +50,11 @@ class FallbackTest(unittest.TestCase):
             self.assertEqual((directory/"test-launches").read_text().splitlines(),["--visitor"])
             self.assertTrue((directory/"pune.refresh-request").is_file())
             self.assertEqual(php(code.replace('"pune"','"national"'),*args,env=env),"not_configured")
+    def test_php_report_heading_and_distinct_rows(self):
+        file=BASE/"src/Json/PunePhpFallback.php"
+        code=r'require $argv[1];echo \\KrishiGo\\Json\\PunePhpFallback::reportDate($argv[2],"2026-12-01");'
+        code=code.replace(chr(92)*2,chr(92))
+        self.assertEqual(php(code,file,"<h5>बाजारभाव - (सोमवार, 30 नोव्हें., 2026)</h5>"),"2026-11-30")
     def test_php_step_matches_python_snapshot_and_preserves_good_data(self):
         # CI must have DOM; do not skip interoperability test.
         self.assertEqual(php('echo class_exists("DOMDocument")?"yes":"no";'),"yes")
