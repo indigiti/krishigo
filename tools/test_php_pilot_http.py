@@ -46,6 +46,7 @@ class PilotHTTP(unittest.TestCase):
    KRISHIGO_JSON_TRADE='enabled',
    KRISHIGO_JSON_EDITORIAL='enabled',
    KRISHIGO_JSON_MEDIA='enabled',
+   KRISHIGO_WEATHER_ENABLED='disabled',
    KRISHIGO_MEDIA_DIR=str(cls.media),
    KRISHIGO_STAGE_ACCOUNTS_FILE=str(cls.accounts),
    KRISHIGO_STAGE_USERNAME='pilot-admin',
