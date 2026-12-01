@@ -1,0 +1,580 @@
+{
+  "schema": 1,
+  "exchanges": [
+    {
+      "id": "mcx",
+      "name": "MCX",
+      "region": "India",
+      "reference_currency": "INR",
+      "website": "https://www.mcxindia.com/market-data/bhavcopy",
+      "formats": [
+        "canonical-csv",
+        "canonical-json",
+        "udiff-csv"
+      ],
+      "automatic": false,
+      "entitlement": "operator-approved-file-only"
+    },
+    {
+      "id": "ncdex",
+      "name": "NCDEX",
+      "region": "India",
+      "reference_currency": "INR",
+      "website": "https://ncdex.com/markets/bhavcopy",
+      "formats": [
+        "canonical-csv",
+        "canonical-json",
+        "udiff-csv"
+      ],
+      "automatic": false,
+      "entitlement": "operator-approved-file-only"
+    },
+    {
+      "id": "nse",
+      "name": "NSE",
+      "region": "India",
+      "reference_currency": "INR",
+      "website": "https://www.nseindia.in/all-reports-derivatives",
+      "formats": [
+        "canonical-csv",
+        "canonical-json",
+        "udiff-csv"
+      ],
+      "automatic": false,
+      "entitlement": "operator-approved-file-only"
+    },
+    {
+      "id": "bse",
+      "name": "BSE",
+      "region": "India",
+      "reference_currency": "INR",
+      "website": "https://www.bseindia.com/markets/MarketInfo/BhavCopy.aspx",
+      "formats": [
+        "canonical-csv",
+        "canonical-json",
+        "udiff-csv"
+      ],
+      "automatic": false,
+      "entitlement": "operator-approved-file-only"
+    },
+    {
+      "id": "cbot",
+      "name": "CBOT",
+      "region": "US",
+      "reference_currency": "USD",
+      "website": "https://www.cmegroup.com/",
+      "formats": [
+        "canonical-csv",
+        "canonical-json"
+      ],
+      "automatic": false,
+      "entitlement": "operator-approved-file-only"
+    },
+    {
+      "id": "cme",
+      "name": "CME",
+      "region": "US",
+      "reference_currency": "USD",
+      "website": "https://www.cmegroup.com/",
+      "formats": [
+        "canonical-csv",
+        "canonical-json"
+      ],
+      "automatic": false,
+      "entitlement": "operator-approved-file-only"
+    },
+    {
+      "id": "comex",
+      "name": "COMEX",
+      "region": "US",
+      "reference_currency": "USD",
+      "website": "https://www.cmegroup.com/",
+      "formats": [
+        "canonical-csv",
+        "canonical-json"
+      ],
+      "automatic": false,
+      "entitlement": "operator-approved-file-only"
+    },
+    {
+      "id": "nymex",
+      "name": "NYMEX",
+      "region": "US",
+      "reference_currency": "USD",
+      "website": "https://www.cmegroup.com/",
+      "formats": [
+        "canonical-csv",
+        "canonical-json"
+      ],
+      "automatic": false,
+      "entitlement": "operator-approved-file-only"
+    },
+    {
+      "id": "ice-us",
+      "name": "ICE Futures US",
+      "region": "US",
+      "reference_currency": "USD",
+      "website": "https://www.ice.com/",
+      "formats": [
+        "canonical-csv",
+        "canonical-json"
+      ],
+      "automatic": false,
+      "entitlement": "operator-approved-file-only"
+    },
+    {
+      "id": "ice-europe",
+      "name": "ICE Futures Europe",
+      "region": "UK",
+      "reference_currency": null,
+      "website": "https://www.ice.com/",
+      "formats": [
+        "canonical-csv",
+        "canonical-json"
+      ],
+      "automatic": false,
+      "entitlement": "operator-approved-file-only"
+    },
+    {
+      "id": "lme",
+      "name": "LME",
+      "region": "UK",
+      "reference_currency": "USD",
+      "website": "https://www.lme.com/",
+      "formats": [
+        "canonical-csv",
+        "canonical-json"
+      ],
+      "automatic": false,
+      "entitlement": "operator-approved-file-only"
+    },
+    {
+      "id": "euronext",
+      "name": "Euronext",
+      "region": "Europe",
+      "reference_currency": "EUR",
+      "website": "https://www.euronext.com/",
+      "formats": [
+        "canonical-csv",
+        "canonical-json"
+      ],
+      "automatic": false,
+      "entitlement": "operator-approved-file-only"
+    },
+    {
+      "id": "shfe",
+      "name": "SHFE",
+      "region": "China",
+      "reference_currency": "CNY",
+      "website": "https://www.shfe.com.cn/",
+      "formats": [
+        "canonical-csv",
+        "canonical-json"
+      ],
+      "automatic": false,
+      "entitlement": "operator-approved-file-only"
+    },
+    {
+      "id": "dce",
+      "name": "DCE",
+      "region": "China",
+      "reference_currency": "CNY",
+      "website": "https://www.dce.com.cn/",
+      "formats": [
+        "canonical-csv",
+        "canonical-json"
+      ],
+      "automatic": false,
+      "entitlement": "operator-approved-file-only"
+    },
+    {
+      "id": "zce",
+      "name": "ZCE",
+      "region": "China",
+      "reference_currency": "CNY",
+      "website": "https://www.czce.com.cn/",
+      "formats": [
+        "canonical-csv",
+        "canonical-json"
+      ],
+      "automatic": false,
+      "entitlement": "operator-approved-file-only"
+    },
+    {
+      "id": "ine",
+      "name": "INE",
+      "region": "China",
+      "reference_currency": "CNY",
+      "website": "https://www.ine.cn/",
+      "formats": [
+        "canonical-csv",
+        "canonical-json"
+      ],
+      "automatic": false,
+      "entitlement": "operator-approved-file-only"
+    },
+    {
+      "id": "gfex",
+      "name": "GFEX",
+      "region": "China",
+      "reference_currency": "CNY",
+      "website": "https://www.gfex.com.cn/",
+      "formats": [
+        "canonical-csv",
+        "canonical-json"
+      ],
+      "automatic": false,
+      "entitlement": "operator-approved-file-only"
+    },
+    {
+      "id": "bursa",
+      "name": "Bursa Malaysia",
+      "region": "Malaysia",
+      "reference_currency": "MYR",
+      "website": "https://www.bursamalaysia.com/",
+      "formats": [
+        "canonical-csv",
+        "canonical-json"
+      ],
+      "automatic": false,
+      "entitlement": "operator-approved-file-only"
+    },
+    {
+      "id": "sgx",
+      "name": "SGX",
+      "region": "Singapore",
+      "reference_currency": null,
+      "website": "https://www.sgx.com/",
+      "formats": [
+        "canonical-csv",
+        "canonical-json"
+      ],
+      "automatic": false,
+      "entitlement": "operator-approved-file-only"
+    },
+    {
+      "id": "ose",
+      "name": "JPX/OSE",
+      "region": "Japan",
+      "reference_currency": "JPY",
+      "website": "https://www.jpx.co.jp/",
+      "formats": [
+        "canonical-csv",
+        "canonical-json"
+      ],
+      "automatic": false,
+      "entitlement": "operator-approved-file-only"
+    },
+    {
+      "id": "b3",
+      "name": "B3",
+      "region": "Brazil",
+      "reference_currency": null,
+      "website": "https://www.b3.com.br/",
+      "formats": [
+        "canonical-csv",
+        "canonical-json"
+      ],
+      "automatic": false,
+      "entitlement": "operator-approved-file-only"
+    },
+    {
+      "id": "jse",
+      "name": "JSE/SAFEX",
+      "region": "South Africa",
+      "reference_currency": "ZAR",
+      "website": "https://www.jse.co.za/",
+      "formats": [
+        "canonical-csv",
+        "canonical-json"
+      ],
+      "automatic": false,
+      "entitlement": "operator-approved-file-only"
+    },
+    {
+      "id": "asx",
+      "name": "ASX",
+      "region": "Australia",
+      "reference_currency": "AUD",
+      "website": "https://www.asx.com.au/",
+      "formats": [
+        "canonical-csv",
+        "canonical-json"
+      ],
+      "automatic": false,
+      "entitlement": "operator-approved-file-only"
+    },
+    {
+      "id": "dgcx",
+      "name": "DGCX",
+      "region": "UAE",
+      "reference_currency": null,
+      "website": "https://www.dgcx.ae/",
+      "formats": [
+        "canonical-csv",
+        "canonical-json"
+      ],
+      "automatic": false,
+      "entitlement": "operator-approved-file-only"
+    },
+    {
+      "id": "gme",
+      "name": "GME",
+      "region": "UAE",
+      "reference_currency": null,
+      "website": "https://www.gulfmerc.com/",
+      "formats": [
+        "canonical-csv",
+        "canonical-json"
+      ],
+      "automatic": false,
+      "entitlement": "operator-approved-file-only"
+    }
+  ],
+  "commodities": [
+    {
+      "id": "wheat",
+      "category": "grains"
+    },
+    {
+      "id": "rice",
+      "category": "grains"
+    },
+    {
+      "id": "corn",
+      "category": "grains"
+    },
+    {
+      "id": "barley",
+      "category": "grains"
+    },
+    {
+      "id": "oats",
+      "category": "grains"
+    },
+    {
+      "id": "sorghum",
+      "category": "grains"
+    },
+    {
+      "id": "chana",
+      "category": "pulses"
+    },
+    {
+      "id": "tur",
+      "category": "pulses"
+    },
+    {
+      "id": "moong",
+      "category": "pulses"
+    },
+    {
+      "id": "urad",
+      "category": "pulses"
+    },
+    {
+      "id": "masoor",
+      "category": "pulses"
+    },
+    {
+      "id": "soybean",
+      "category": "oilseeds"
+    },
+    {
+      "id": "mustard",
+      "category": "oilseeds"
+    },
+    {
+      "id": "castor-seed",
+      "category": "oilseeds"
+    },
+    {
+      "id": "groundnut",
+      "category": "oilseeds"
+    },
+    {
+      "id": "sesame",
+      "category": "oilseeds"
+    },
+    {
+      "id": "rapeseed",
+      "category": "oilseeds"
+    },
+    {
+      "id": "palm-oil",
+      "category": "oils"
+    },
+    {
+      "id": "soybean-oil",
+      "category": "oils"
+    },
+    {
+      "id": "sunflower-oil",
+      "category": "oils"
+    },
+    {
+      "id": "castor-oil",
+      "category": "oils"
+    },
+    {
+      "id": "raw-sugar",
+      "category": "softs"
+    },
+    {
+      "id": "white-sugar",
+      "category": "softs"
+    },
+    {
+      "id": "coffee",
+      "category": "softs"
+    },
+    {
+      "id": "cocoa",
+      "category": "softs"
+    },
+    {
+      "id": "cotton",
+      "category": "softs"
+    },
+    {
+      "id": "rubber",
+      "category": "softs"
+    },
+    {
+      "id": "jeera",
+      "category": "spices"
+    },
+    {
+      "id": "turmeric",
+      "category": "spices"
+    },
+    {
+      "id": "coriander",
+      "category": "spices"
+    },
+    {
+      "id": "cardamom",
+      "category": "spices"
+    },
+    {
+      "id": "pepper",
+      "category": "spices"
+    },
+    {
+      "id": "gold",
+      "category": "precious"
+    },
+    {
+      "id": "silver",
+      "category": "precious"
+    },
+    {
+      "id": "platinum",
+      "category": "precious"
+    },
+    {
+      "id": "palladium",
+      "category": "precious"
+    },
+    {
+      "id": "copper",
+      "category": "metals"
+    },
+    {
+      "id": "aluminium",
+      "category": "metals"
+    },
+    {
+      "id": "zinc",
+      "category": "metals"
+    },
+    {
+      "id": "nickel",
+      "category": "metals"
+    },
+    {
+      "id": "lead",
+      "category": "metals"
+    },
+    {
+      "id": "tin",
+      "category": "metals"
+    },
+    {
+      "id": "wti",
+      "category": "energy"
+    },
+    {
+      "id": "brent",
+      "category": "energy"
+    },
+    {
+      "id": "natural-gas",
+      "category": "energy"
+    },
+    {
+      "id": "coal",
+      "category": "energy"
+    },
+    {
+      "id": "heating-oil",
+      "category": "energy"
+    },
+    {
+      "id": "crude-oil",
+      "category": "energy"
+    },
+    {
+      "id": "cattle",
+      "category": "livestock"
+    },
+    {
+      "id": "hogs",
+      "category": "livestock"
+    },
+    {
+      "id": "milk",
+      "category": "livestock"
+    },
+    {
+      "id": "butter",
+      "category": "livestock"
+    },
+    {
+      "id": "urea",
+      "category": "fertilizer"
+    },
+    {
+      "id": "dap",
+      "category": "fertilizer"
+    },
+    {
+      "id": "potash",
+      "category": "fertilizer"
+    },
+    {
+      "id": "ammonia",
+      "category": "fertilizer"
+    },
+    {
+      "id": "steel",
+      "category": "industrial"
+    },
+    {
+      "id": "iron-ore",
+      "category": "industrial"
+    },
+    {
+      "id": "lithium",
+      "category": "industrial"
+    },
+    {
+      "id": "polymers",
+      "category": "industrial"
+    },
+    {
+      "id": "industrial-silicon",
+      "category": "industrial"
+    }
+  ]
+}

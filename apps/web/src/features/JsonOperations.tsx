@@ -2,6 +2,9 @@ import {useCallback,useEffect,useState,type FormEvent} from 'react';
 import {Activity,BookOpen,LockKeyhole,RefreshCcw,ShieldCheck} from 'lucide-react';
 import {domainFields,jsonStagingClient,type DemoDomain,type DemoIdentity,type DemoRecord,type QueueJob} from '../infrastructure/jsonStagingClient';
 
+import MarketImports from './MarketImports';
+import CommodityMarkets from './CommodityMarkets';
+
 const domains=Object.keys(domainFields) as DemoDomain[];
 const readable=(e:unknown)=>e instanceof Error?e.message:'staging_request_failed';
 const show=(r:DemoRecord)=>Object.entries(r.fields).map(([key,value])=>key+': '+String(value)).join(' · ');
@@ -15,7 +18,7 @@ export default function JsonOperations(){
  const [jobs,setJobs]=useState<QueueJob[]>([]);
  const [doctor,setDoctor]=useState<{ok:boolean;status:string;checks:Array<{id:string;severity:string;message:string}>;summary:{diagnostic_domains:number;restored_snapshots:number;queue_dead:number;available_private_storage_mb:number|null}}|null>(null);
  const [fields,setFields]=useState<Record<string,string>>({});
- const [tab,setTab]=useState<'records'|'editorial'|'operations'>('records');
+ const [tab,setTab]=useState<'records'|'editorial'|'operations'|'market'|'commodities'>('records');
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
  const [initial,setInitial]=useState(false);
  const fetchRecords=useCallback(async(d:DemoDomain,m:boolean)=>{
@@ -56,7 +59,7 @@ export default function JsonOperations(){
  }
  return <section className="module-console" aria-label="JSON staging operations">
   <div className="page-heading"><div><div className="eyebrow">M12 · PROTECTED JSON WORKFLOWS <span className="demo-pill">STAGING ONLY</span></div><h1>Connected agricultural operations.</h1>
-   <p>Six functional draft adapters, editorial review and queue diagnostics. No payments, delivery, AI diagnosis or live agricultural feed.</p></div></div>
+   <p>Six functional draft adapters, editorial review and queue diagnostics. No payments, delivery, AI diagnosis or live agricultural feed in the draft workflows. Market imports are independently opt-in.</p></div></div>
   <p className="page-disclaimer">The authenticated PHP JSON service must be deployed separately with a private store, HTTPS and access protection. This screen is unavailable in the normal DigiOps static build.</p>
   {error&&<p role="alert" className="module-warning">{error}</p>}{message&&<p role="status" className="workspace-notice">{message}</p>}
   {!initial?<p role="status">Checking the protected staging API…</p>:
@@ -68,8 +71,10 @@ export default function JsonOperations(){
   </form>:
   <>
    <div className="module-controls"><strong><ShieldCheck size={16}/> {user.name} · {user.role} · DEMO</strong><button className="btn btn-soft" onClick={logout} disabled={busy}>Sign out</button></div>
-   <div className="category-pills workspace-pills"><button className={tab==='records'?'active':''} onClick={()=>openTab('records')}>Module drafts</button><button className={tab==='editorial'?'active':''} onClick={()=>openTab('editorial')}>Editorial desk</button><button className={tab==='operations'?'active':''} onClick={()=>openTab('operations')}>Operations health</button></div>
-   {tab!=='operations'&&<div className="module-controls">
+   <div className="category-pills workspace-pills"><button className={tab==='records'?'active':''} onClick={()=>openTab('records')}>Module drafts</button><button className={tab==='editorial'?'active':''} onClick={()=>openTab('editorial')}>Editorial desk</button><button className={tab==='operations'?'active':''} onClick={()=>openTab('operations')}>Operations health</button><button className={tab==='market'?'active':''} onClick={()=>openTab('market')}>Market imports</button><button className={tab==='commodities'?'active':''} onClick={()=>openTab('commodities')}>Commodity markets</button></div>
+   {tab==='commodities'&&<CommodityMarkets/>}
+   {tab==='market'&&<MarketImports staff={user.role==='admin'||user.role==='editor'}/>}
+   {(tab==='records'||tab==='editorial')&&<div className="module-controls">
     <label>Module <select aria-label="JSON workflow module" value={domain} onChange={e=>{setDomain(e.target.value as DemoDomain);setFields({});setRecords([]);setPending([]);}}>
     {domains.map(d=><option key={d} value={d}>{d[0].toUpperCase()+d.slice(1)}</option>)}</select></label>
     {tab==='records'&&<label><input type="checkbox" checked={mine||domain==='plant'} disabled={domain==='plant'} onChange={e=>setMine(e.target.checked)}/> My drafts only</label>}
