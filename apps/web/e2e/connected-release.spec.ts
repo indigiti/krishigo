@@ -235,3 +235,18 @@ test('weather card works without an account and location selection sends only a 
  await expect(card).toContainText('cloudy · Nashik');
  expect(requested.every(q=>/^\?location=(pune|nashik)$/.test(q))).toBeTruthy();
 });
+
+test('public sugar benchmarks survive licensed feed outage without mislabeling mill prices',async({page})=>{
+ test.skip(process.env.KG_TEST_CONNECTED_RELEASE!=='1','Connected release only');
+ await page.route('**/api/v1/**',r=>r.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'licensed_market_not_configured'})}));
+ await page.goto('/krishigo/sugar/wholesale/');
+ const panel=page.getByRole('region',{name:'Public sugar benchmarks'});
+ await expect(panel.getByRole('heading',{name:'Global sugar price benchmarks'})).toBeVisible();
+ await expect(panel.getByText('$0.43',{exact:true})).toBeVisible();
+ await expect(panel.getByText('2026-10',{exact:true})).toBeVisible();
+ await expect(panel.getByText(/Not Indian mill prices, tenders or executable futures quotes/)).toBeVisible();
+ await expect(page.getByText(/Indian mill-level prices are not connected/)).toBeVisible();
+ await page.goto('/krishigo/sugar/tenders/');
+ await expect(page.getByRole('region',{name:'Public sugar benchmarks'})).toHaveCount(0);
+ await expect(page.getByText(/Mill tender reports are not connected/)).toBeVisible();
+});
