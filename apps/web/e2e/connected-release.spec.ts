@@ -30,3 +30,14 @@ test('direct canonical links and legacy hashes resolve independently of API',asy
  await page.goto('/krishigo/unknown-route/');
  await expect(page.getByRole('heading',{name:'Page not found'})).toBeVisible();
 });
+
+
+test('all five formerly draft-only modules have dedicated screens even during API downtime',async({page})=>{
+ test.skip(process.env.KG_TEST_CONNECTED_RELEASE!=='1','Connected release only');
+ await page.route('**/api/v1/**',r=>r.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'provider_unavailable'})}));
+ for(const route of [{"key":"fpo-cooperative-hub","heading":"FPO and cooperative membership"},{"key":"ai-farming-assistant","heading":"Farming knowledge assistant"},{"key":"crop-price-intelligence","heading":"Crop price intelligence"},{"key":"finance-insurance","heading":"Finance and insurance source directory"},{"key":"farmer-recognition","heading":"Farmer recognition"}]){
+  await page.goto('/krishigo/'+route.key+'/');
+  await expect(page.getByRole('heading',{name:route.heading,exact:true})).toBeVisible();
+  await expect(page.getByText('Private planning only. The operational service is not connected.')).toHaveCount(0);
+ }
+});

@@ -14,7 +14,7 @@ def verify(path):
     assert not (root/'private/api-service/src/Production').exists()
     for item in (root/'public/assets').glob('*.js'):
         raw=item.read_text()
-        for forbidden in ('Green Valley Farms','Example Fresh Retail','Mahadev Farms','Good morning, farmer'):
+        for forbidden in ('Green Valley Farms','Example Fresh Retail','Mahadev Farms','Good morning, farmer','Private planning only. The operational service is not connected.'):
             assert forbidden not in raw, f'Legacy demo data in {item.name}: {forbidden}'
     print('Connected artifact boundary verified; host acceptance still required.')
 
