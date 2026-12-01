@@ -31,7 +31,7 @@ final class AccountApi {
    if(\kg_stage_accounts()===null)throw new RuntimeException('account_roster_required');
    $doc=json_decode((string)file_get_contents($real),true,16,JSON_THROW_ON_ERROR);
    $result=$fn($doc);
-   if($write)self::atomic($real,$doc);
+   if($write){if(strlen(json_encode($doc,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE))>262144)throw new RuntimeException('account_capacity_reached');self::atomic($real,$doc);}
    return $result;
   });
  }

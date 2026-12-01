@@ -7,6 +7,7 @@ import {moduleName,navCopy,type NavigationLanguage} from './connectedNavigation'
 import {href,currentRoute,navigate,canonicalize} from './urlEngine';
 import RouteBoundary from './RouteBoundary';
 
+const Personal = lazy(() => import('./PersonalWorkspace'));
 const Account = lazy(() => import('./AccountWorkspace'));
 const Farm = lazy(() => import('./FarmWorkspace'));
 const Domain = lazy(() => import('./ConnectedDomainPanel'));
@@ -40,7 +41,7 @@ export default function ConnectedJsonApp(){
   <aside className={'kg-connected-nav'+(open?' is-open':'')} aria-label="Main navigation">
    <a href={href('home')} className="kg-connected-brand"><Sprout size={25}/> KrishiGo</a>
    <p className="kg-connected-nav-label">{labels.core}</p>
-   <nav><a href={href('account')}>My account</a><a href={href('farm')} aria-current={route==='farm'?'page':undefined}>{labels.farm}</a>{registry.modules.filter(m=>core.includes(m.id)).map(m=><a key={m.id} href={href(m.key)} aria-current={route===m.key?'page':undefined}>{name(m)}</a>)}</nav>
+   <nav><a href={href('account')}>My account</a><a href={href('personal-search')}>Search my records</a><a href={href('notifications')}>Review updates</a><a href={href('farm-activity')}>Farm activity</a><a href={href('farm')} aria-current={route==='farm'?'page':undefined}>{labels.farm}</a>{registry.modules.filter(m=>core.includes(m.id)).map(m=><a key={m.id} href={href(m.key)} aria-current={route===m.key?'page':undefined}>{name(m)}</a>)}</nav>
    <p className="kg-connected-nav-label">{labels.other}</p>
    <nav>{registry.modules.filter(m=>!core.includes(m.id)).map(m=><a key={m.id} href={href(m.key)} aria-current={route===m.key?'page':undefined}>{name(m)}</a>)}</nav>
    <p className="kg-connected-nav-label">{labels.operations}</p>
@@ -59,6 +60,7 @@ export default function ConnectedJsonApp(){
     {visible.length===0&&<p role="status">No matching modules.</p>}
     </>}
     {route==='not-found'&&<section><h1>Page not found</h1><a href={href('home')}>Return to KrishiGo</a></section>}
+    {['personal-search','notifications','farm-activity'].includes(route)&&<Personal mode={route as 'personal-search'|'notifications'|'farm-activity'}/>}
     {(route==='account'||route==='account-admin')&&<Account admin={route==='account-admin'}/>}
     {route==='farm'&&<Farm/>}
     {route==='mandi-pune'&&<Operations key={route} initialTab="market" initialPartition="pune"/>}

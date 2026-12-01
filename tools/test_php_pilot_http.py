@@ -38,6 +38,8 @@ class PilotHTTP(unittest.TestCase):
    KRISHIGO_STAGE_AUTH='enabled',
    KRISHIGO_JSON_WORKFLOWS='enabled',
    KRISHIGO_MANDI_ENABLED='disabled',
+   KRISHIGO_CONNECTED_RELEASE='enabled',
+   KRISHIGO_JSON_REGISTRATION='enabled',
    KRISHIGO_STAGE_ACCOUNTS_FILE=str(cls.accounts),
    KRISHIGO_STAGE_USERNAME='pilot-admin',
    KRISHIGO_STAGE_PASSWORD_HASH=PWD_HASH,
@@ -117,4 +119,30 @@ class PilotHTTP(unittest.TestCase):
   code,archived=self.request('PATCH',base+'/'+str(identifier),dict(fields,revision=2,status='archived'),token)
   self.assertEqual(code,200);self.assertEqual(archived['item']['fields']['status'],'archived')
   code,_=self.request('GET',base+'?page=0');self.assertEqual(code,422)
+ def test_account_registration_and_privacy(self):
+  code,_=self.request('GET','/marketplace/listings');self.assertEqual(code,404)
+  code,_=self.request('GET','/staging/records/marketplace');self.assertEqual(code,401)
+  code,csrf=self.request('GET','/auth/csrf');self.assertEqual(code,200)
+  token=csrf['csrf_token']
+  user={'username':'new-farmer','display_name':'Test Farmer','password':PWD,'role':'farmer'}
+  code,_=self.request('POST','/auth/register',dict(user,role='admin'),token);self.assertEqual(code,422)
+  code,registered=self.request('POST','/auth/register',user,token);self.assertEqual(code,201)
+  self.assertEqual(registered['status'],'pending_admin_approval')
+  code,_=self.request('POST','/auth/login',{'username':user['username'],'password':PWD},token);self.assertEqual(code,401)
+  admin=self.sign_in('pilot-admin')
+  code,accounts=self.request('GET','/admin/accounts');self.assertEqual(code,200)
+  self.assertNotIn('password_hash',str(accounts))
+  self.assertTrue(next(x for x in accounts['accounts'] if x['username']=='new-farmer')['guid'])
+  code,_=self.request('POST','/admin/accounts',{'username':'new-farmer','active':True},admin);self.assertEqual(code,200)
+  token=self.sign_in('new-farmer')
+  code,_=self.request('GET','/admin/accounts');self.assertEqual(code,403)
+  code,profile=self.request('PATCH','/account/profile',{'display_name':'Updated name','district':'Pune','language':'mr'},token);self.assertEqual(code,200)
+  self.assertEqual(profile['profile']['language'],'mr')
+  token=self.sign_in('new-farmer')
+  code,profile=self.request('GET','/account/profile');self.assertEqual(code,200);self.assertEqual(profile['profile']['display_name'],'Updated name')
+  code,summary=self.request('GET','/account/dashboard');self.assertEqual(code,200);self.assertTrue(all(r['count']==0 for r in summary['collections']))
+  code,_=self.request('POST','/account/password',{'current_password':PWD,'new_password':PWD+'-changed'},token);self.assertEqual(code,200)
+  code,_=self.request('GET','/account/profile');self.assertEqual(code,401)
+  admin=self.sign_in('pilot-admin')
+  code,_=self.request('POST','/admin/accounts',{'username':'new-farmer','active':False},admin);self.assertEqual(code,200)
 if __name__=='__main__':unittest.main()
