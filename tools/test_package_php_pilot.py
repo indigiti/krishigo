@@ -20,6 +20,7 @@ class PilotPackage(unittest.TestCase):
    self.assertEqual(len([f for f in (folder/'private').rglob('*') if f.is_file()]),len(BACKEND))
    self.assertFalse((folder/'private/api-service/database').exists())
    self.assertFalse((folder/'private/api-service/src/Production').exists())
+   self.assertTrue((folder/'private/api-service/src/Json/LiveMandi.php').is_file())
    self.assertFalse(any(p.suffix in ('.php','.sql','.py','.pem','.key','.map')
                         for p in (folder/'public').rglob('*')
                         if p.is_file() and p.name!='index.php'))

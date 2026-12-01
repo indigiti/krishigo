@@ -66,7 +66,10 @@ export class JsonStagingClient {
   async inputWatchAlerts(){return this.call<{staging_only:true;alerts:Array<{watch_id:number;recall:Record<string,string>;reviewed_demo:true}>;in_app_only:true;email_sent:false;whatsapp_sent:false}>('GET','/staging/inputs/watch-alerts');}
  async inputRegulatoryUpdates(since=''){return this.call<{staging_only:true;updates:Array<{id:number;fields:Record<string,string>;status:string}>;live_source_monitoring:false}>('GET','/staging/inputs/regulatory-updates'+(since?'?since='+encodeURIComponent(since):''));}
  async inputDeleteWatch(id:number){return this.call<{deleted:true}>('DELETE','/staging/inputs/records/watches/'+id,{});}
-  async doctor(){return this.call<{schema:number;ok:boolean;status:'healthy'|'attention';checks:Array<{id:string;severity:'ok'|'attention'|'critical';message:string}>;summary:{diagnostic_domains:number;enabled_diagnostic_domains:number;restored_snapshots:number;queue_pending:number;queue_failed:number;queue_dead:number;available_private_storage_mb:number|null};database:'none';generated_at:string}>('GET','/staging/operations/doctor');}
+  async farmFields(page=1){return this.call<{items:DemoRecord[];page:number;limit:number;total:number}>('GET','/staging/farm-fields?page='+page);}
+ async createFarmField(fields:Record<string,unknown>,key:string){return this.call<{item:DemoRecord}>('POST','/staging/farm-fields',fields,key);}
+ async updateFarmField(id:number,fields:Record<string,unknown>){return this.call<{item:DemoRecord}>('PATCH','/staging/farm-fields/'+id,fields);}
+ async doctor(){return this.call<{schema:number;ok:boolean;status:'healthy'|'attention';checks:Array<{id:string;severity:'ok'|'attention'|'critical';message:string}>;summary:{diagnostic_domains:number;enabled_diagnostic_domains:number;restored_snapshots:number;queue_pending:number;queue_failed:number;queue_dead:number;available_private_storage_mb:number|null};database:'none';generated_at:string}>('GET','/staging/operations/doctor');}
  async health(){return this.call<{domains:Record<string,{records:number;pending:number;enabled:boolean;recovered:boolean}>;database:string}>('GET','/staging/workflows/health');}
  async queue(){return this.call<{items:QueueJob[];health:QueueHealth}>('GET','/staging/jobs');}
  async enqueue(domain:DemoDomain){return this.call('POST','/staging/jobs',{kind:'domain_snapshot',domain});}

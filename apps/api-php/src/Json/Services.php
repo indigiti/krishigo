@@ -31,7 +31,7 @@ final class Services {
         'editorial'=>['title'=>150,'summary'=>600,'category'=>35],
     ];
 
-    public function __construct(private Store $store, private Registry $modules) {}
+    public function __construct(private WorkflowRepository $store, private Registry $modules) {}
 
     public function assertEnabled(string $domain): void {
         $id=self::MODULES[$domain] ?? null;

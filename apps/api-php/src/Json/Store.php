@@ -9,10 +9,11 @@ use RuntimeException;
  * Files are locked, bounded, validated and atomically replaced; no SQL required.
  * This is NOT a durable production transaction engine.
  */
-final class Store {
+require_once __DIR__.'/WorkflowRepository.php';
+final class Store implements WorkflowRepository {
     private const DOMAINS = ['marketplace','buyers','community','plant','services','editorial'];
     // Isolated module-11 repositories. Existing workflow health and domain routes stay unchanged.
-    private const INPUT_DOMAINS = ['input-products','input-sources','input-soil','input-applications','input-plans','input-suppliers','input-offers','input-enquiries','input-ocr','input-regulatory','input-recalls','input-expert','input-watches'];
+    private const INPUT_DOMAINS = ['input-products','input-sources','input-soil','input-applications','input-plans','input-suppliers','input-offers','input-enquiries','input-ocr','input-regulatory','input-recalls','input-expert','input-watches','farm-fields'];
     private string $directory;
 
     public function __construct(string $directory) {
@@ -82,14 +83,31 @@ final class Store {
         if ($tmp === false) throw new RuntimeException('JSON_WRITE_FAILED');
         try {
             if (!chmod($tmp, 0600) || file_put_contents($tmp, $encoded, LOCK_EX) !== strlen($encoded) ||
-                !rename($tmp, $path)) throw new RuntimeException('JSON_WRITE_FAILED');
+                !self::flushFile($tmp) || !rename($tmp, $path)) throw new RuntimeException('JSON_WRITE_FAILED');
         } finally { if (is_file($tmp)) @unlink($tmp); }
+    }
+
+    private static function flushFile(string $path): bool {
+        $handle = @fopen($path, 'r+b');
+        if ($handle === false) return false;
+        try { return fflush($handle) && (!function_exists('fsync') || fsync($handle)); }
+        finally { fclose($handle); }
     }
 
     private function state(string $domain): array {
         $current = $this->path($domain, 'state');
         $good = $this->path($domain, 'last-good');
         $initialized = $this->directory . '/workflow-' . $domain . '.initialized';
+        // A durable intent is written under the same domain lock before either snapshot.
+        $journal = $this->path($domain,'journal');
+        if (file_exists($journal) || is_link($journal)) {
+            $pending = $this->loadFile($journal);
+            if ($pending === null) throw new RuntimeException('JSON_STATE_UNRECOVERABLE');
+            $this->saveFile($current,$pending);
+            $this->saveFile($good,$pending);
+            if (!unlink($journal)) throw new RuntimeException('JSON_WRITE_FAILED');
+            return ['doc'=>$pending,'recovered'=>true];
+        }
         if (!is_file($current) && !is_file($good)) {
             if (file_exists($initialized)) throw new RuntimeException('JSON_STATE_UNRECOVERABLE');
             $doc = $this->empty();
@@ -118,9 +136,11 @@ final class Store {
 
     private function persist(string $domain, array $doc): void {
         if ($this->validate($doc) === null) throw new RuntimeException('JSON_RECORD_INVALID');
-        // Current is committed first. If backup write fails, previous valid snapshot remains.
+        $journal = $this->path($domain,'journal');
+        $this->saveFile($journal,$doc);
         $this->saveFile($this->path($domain,'state'), $doc);
         $this->saveFile($this->path($domain,'last-good'), $doc);
+        if (!unlink($journal)) throw new RuntimeException('JSON_WRITE_FAILED');
     }
 
     public function records(string $domain, ?string $owner = null, bool $reviewQueue = false): array {
@@ -207,6 +227,34 @@ final class Store {
                 array_splice($doc['records'],$index,1);
                 $this->persist($domain,$doc);
                 return true;
+            }
+            throw new RuntimeException('RECORD_NOT_FOUND');
+        });
+    }
+
+    /** Bounded, newest-first page. Filtering occurs under the domain lock. */
+    public function ownerPage(string $domain,string $owner,int $page,int $limit): array {
+        if($page<1||$page>500||$limit<1||$limit>50)throw new RuntimeException('FIELD_INVALID');
+        return $this->synchronized($domain,function(array $state)use($owner,$page,$limit){
+            $items=array_values(array_filter($state['doc']['records'],fn($r)=>hash_equals($r['owner'],$owner)));
+            $total=count($items);
+            return ['items'=>array_map(self::visible(...),array_slice(array_reverse($items),($page-1)*$limit,$limit)),
+                    'page'=>$page,'limit'=>$limit,'total'=>$total,'recovered'=>$state['recovered']];
+        });
+    }
+
+    /** Owner-scoped optimistic update; fields are validated by the domain service. */
+    public function updateOwned(string $domain,int $id,string $owner,int $expected,array $fields): array {
+        return $this->synchronized($domain,function(array $state) use($domain,$id,$owner,$expected,$fields){
+            $doc=$state['doc'];
+            foreach($doc['records'] as &$record){
+                if($record['id']!==$id || !hash_equals($record['owner'],$owner)) continue;
+                if(($record['fields']['revision']??1)!==$expected) throw new RuntimeException('REVISION_CONFLICT');
+                if(($record['fields']['status']??'active')==='archived') throw new RuntimeException('REVISION_CONFLICT');
+                $record['fields']=$fields+['revision'=>$expected+1];
+                $visible=self::visible($record);unset($record);
+                $this->persist($domain,$doc);
+                return $visible;
             }
             throw new RuntimeException('RECORD_NOT_FOUND');
         });
