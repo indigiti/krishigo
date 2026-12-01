@@ -16,7 +16,11 @@ function number(x:unknown):number{
  if(typeof x!=='number'&&(typeof x!=='string'||!/^\d{1,12}(?:\.\d{1,6})?$/.test(x)))throw Error('Invalid published price');
  const n=Number(x);if(!Number.isFinite(n)||n<0||n>1e12)throw Error('Invalid published price');return n;
 }
-function todayIST(){const p=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());return ['year','month','day'].map(k=>p.find(x=>x.type===k)?.value).join('-');}
+export function todayIST(){const p=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());return ['year','month','day'].map(k=>p.find(x=>x.type===k)?.value).join('-');}
+/** Latest available observation in the selected market, never a future or invented date. */
+export function latestObservationDate(rows:readonly PublishedRate[],today=todayIST()):string{
+ return rows.reduce((latest,row)=>row.report_date<=today&&row.report_date>latest?row.report_date:latest,'')||today;
+}
 function reportDate(value:unknown){const d=str(value);if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||!Number.isFinite(Date.parse(d))||new Date(d).toISOString().slice(0,10)!==d||d>todayIST())throw Error('Invalid published date');return d;}
 function marketId(x:unknown){const id=str(x);if(!/^[a-z0-9-]{1,110}$/.test(id))throw Error('Invalid market identifier');return id;}
 async function read(path:string,signal?:AbortSignal,recovery=false){
