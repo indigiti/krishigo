@@ -169,13 +169,33 @@ class PilotHTTP(unittest.TestCase):
   code,_=self.request('GET','/account/profile');self.assertEqual(code,401)
   admin=self.sign_in('pilot-admin')
   code,_=self.request('POST','/admin/accounts',{'username':'new-farmer','active':False},admin);self.assertEqual(code,200)
+ def test_community_public_consent_and_moderation(self):
+  path='/community-discussions'
+  token=self.sign_in('pilot-farmer')
+  fields={'topic':'CI public discussion','body':'CI test only, never deployed','category':'Crops'}
+  code,_=self.request('POST',path,fields,token,'community-consent-test-0001');self.assertEqual(code,422)
+  code,new=self.request('POST',path,dict(fields,public_consent=True),token,'community-consent-test-0002');self.assertEqual(code,201)
+  guid=new['item']['guid']
+  self.client=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+  code,rows=self.request('GET',path);self.assertEqual(code,200);self.assertEqual(rows['total'],0)
+  self.assertEqual(self.request('GET',path+'?scope=mine')[0],401)
+  self.assertEqual(self.request('POST',path,fields)[0],401)
+  editor=self.sign_in('pilot-editor')
+  code,_=self.request('POST',path+'/'+guid+'/review',{'decision':'approve','reason':'Reviewed test discussion'},editor);self.assertEqual(code,200)
+  self.client=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+  code,rows=self.request('GET',path);self.assertEqual(code,200);self.assertEqual(rows['total'],1)
+  self.assertEqual(set(rows['items'][0]),{'guid','status','created_at','fields'})
+  self.assertEqual(set(rows['items'][0]['fields']),{'topic','body','category'})
  def test_trade_submission_review_and_enquiry(self):
   token=self.sign_in('pilot-farmer')
-  code,new=self.request('POST','/trade/offers',{'crop':'Test Onion','district':'Pune','grade':'A','quantity_kg':100,'price_paise_kg':2500},token,'trade-test-key-offer-01')
+  code,new=self.request('POST','/trade/offers',{'crop':'Test Onion','district':'Pune','grade':'A','quantity_kg':100,'price_paise_kg':2500,'public_consent':True},token,'trade-test-key-offer-01')
   self.assertEqual(code,201);offer=new['item']['guid']
   code,market=self.request('GET','/trade/offers');self.assertEqual(code,200);self.assertEqual(market['total'],0)
   admin=self.sign_in('pilot-admin')
   code,_=self.request('POST','/trade/offers/'+offer+'/decision',{'decision':'publish','revision':1},admin,'trade-test-key-review-01');self.assertEqual(code,200)
+  self.client=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+  code,public=self.request('GET','/trade/offers');self.assertEqual(code,200);self.assertEqual(public['total'],1);self.assertNotIn('owner',public['items'][0]);self.assertNotIn('public_browse',public['items'][0])
+  self.assertEqual(self.request('GET','/trade/enquiries')[0],401)
   buyer=self.sign_in('pilot-buyer')
   code,market=self.request('GET','/trade/offers');self.assertEqual(code,200);self.assertEqual(market['total'],1);self.assertNotIn('owner',market['items'][0])
   code,new=self.request('POST','/trade/enquiries',{'offer_guid':offer,'quantity_kg':20,'message':'Test enquiry'},buyer,'trade-test-key-enquiry-01')
@@ -221,13 +241,16 @@ class PilotHTTP(unittest.TestCase):
   code,_=self.request('DELETE','/account/media/'+guid,{},token);self.assertEqual(code,200)
  def test_rental_board_request_lifecycle(self):
   farmer=self.sign_in('pilot-farmer')
-  fields={'name':'Test tractor','district':'Pune','rate_inr_day':1200,'available_from':'2027-01-01','description':'Test equipment'}
+  fields={'name':'Test tractor','district':'Pune','rate_inr_day':1200,'available_from':'2027-01-01','description':'Test equipment','public_consent':True}
   code,new=self.request('POST','/service-board/10/listings',fields,farmer,'board-test-listing-001');self.assertEqual(code,201)
   guid=new['item']['guid']
   buyer=self.sign_in('pilot-buyer')
   code,rows=self.request('GET','/service-board/10/listings');self.assertEqual(code,200);self.assertEqual(rows['total'],0)
   editor=self.sign_in('pilot-editor')
   code,_=self.request('POST','/service-board/10/listings/'+guid+'/review',{'decision':'approve','reason':'Test review evidence'},editor);self.assertEqual(code,200)
+  self.client=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+  code,public=self.request('GET','/service-board/10/listings');self.assertEqual(code,200);self.assertEqual(public['total'],1);self.assertNotIn('public_browse',public['items'][0]['fields'])
+  self.assertEqual(self.request('GET','/service-board/10/requests')[0],401)
   buyer=self.sign_in('pilot-buyer')
   code,new=self.request('POST','/service-board/10/requests',{'listing_guid':guid,'message':'Test rental quote'},buyer,'board-test-request-001');self.assertEqual(code,201)
   rid=new['item']['guid'];self.assertFalse(new['binding_booking'])

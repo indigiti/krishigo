@@ -8,7 +8,7 @@ final class MarketData {
     public static function dispatch(string $method,string $path): never {
         if(\kg_env('KRISHIGO_MARKET_IMPORT')!=='enabled')\kg_json(404,['error'=>'market_import_disabled']);
         if(!\kg_stage_auth_enabled()||\kg_env('KRISHIGO_JSON_WORKFLOWS')!=='enabled')\kg_json(503,['error'=>'protected_runtime_required']);
-        \kg_require_roles(['farmer','buyer','fpo','editor','admin']);
+        if(!\kg_connected_release()||\kg_env('KRISHIGO_PUBLIC_LICENSED_MARKETS')!=='enabled'||$method!=='GET'||$path!=='/api/v1/staging/market-data/rates')\kg_require_roles(['farmer','buyer','fpo','editor','admin']);
         if($method!=='GET')\kg_json(405,['error'=>'method_not_allowed']);
         $key=$_GET['partition']??'pune';$limit=$_GET['limit']??'50';$offset=$_GET['offset']??'0';
         if(!is_string($key)||!preg_match('/^(pune|sugar-wholesale|sugar-tenders|agmarknet-[a-z0-9-]{1,100})$/D',$key)
@@ -46,6 +46,7 @@ final class MarketData {
                 if($date->format('Y-m-d')!==$item['report_date']||$date>$today)throw new \RuntimeException();
                 $item['report_age_days']=(int)$date->diff($today)->days;
                 $item['stale']=$item['report_age_days']>1;
+                $item=array_intersect_key($item,array_flip(['source','market_id','feed','market','commodity','commodity_mr','variety','grade','unit','currency','report_date','min','max','price','price_type','tax_basis','tender_id','payment_date','lifting_date','arrival','report_age_days','stale']));
             }
             unset($item);
             \kg_json(200,['status'=>'published_snapshot','demo'=>false,'live_quote'=>false,'imported_at'=>$doc['imported_at'],'count'=>count($doc['records']),'items'=>$items,'sync'=>$sync]);

@@ -10,7 +10,7 @@ export default function CivicWorkspace({kind}:{kind:CivicKind}){
  const staff=user?.role==='admin'||user?.role==='editor';
  async function task(fn:()=>Promise<void>){setBusy(true);setError('');try{await fn();}catch(e){setError(e instanceof Error?e.message:'Workspace unavailable');}finally{setBusy(false);}}
  async function load(s=scope,p=1){setData(await api.civicList(kind,s,p,q));}
- useEffect(()=>{void task(async()=>{try{await api.initialize();const r=await api.identity();setUser(r.identity);await load('published');}finally{setReady(true);}});},[kind]);
+ useEffect(()=>{void task(async()=>{try{try{await api.initialize();const r=await api.identity();setUser(r.identity);}catch{}await load('published');}finally{setReady(true);}});},[kind]);
  function save(e:FormEvent){e.preventDefault();void task(async()=>{await api.civicCreate(kind,{...form,public_consent:publicConsent},key);setPublicConsent(false);setForm({title:'',district:'',description:'',nominee:''});setKey(crypto.randomUUID());setScope('mine');await load('mine');});}
  function act(r:CivicRecord,action:string,extra:Record<string,unknown>={}){void task(async()=>{await api.civicAction(kind,r.guid,{action,revision:r.revision,...extra},crypto.randomUUID());await load();});}
  return <section className="surface-card workspace-form"><h1>{kind==='fpo'?'FPO and cooperative membership':'Farmer recognition'}</h1>

@@ -18,7 +18,7 @@ export default function ConnectedAgriInputs(){
  useEffect(()=>{void(async()=>{try{await jsonStagingClient.initialize();const i=await jsonStagingClient.identity();if(i.identity){setUser(i.identity);setSpecs((await jsonStagingClient.inputSchemas()).schemas);}}catch(e){setNote(customerMessage(e instanceof Error?e.message:''));}})()},[]);
  useEffect(()=>{if(user&&specs[kind])void refresh().catch(e=>setNote(customerMessage(e instanceof Error?e.message:'')))},[user,specs,kind,mode]);
  const save=(e:FormEvent)=>{e.preventDefault();void perform(async()=>{const body:Record<string,string>={};for(const f of specs[kind].fields)body[f.key]=fields[f.key]||'';await jsonStagingClient.inputCreate(kind,body);setFields({});setMode('mine');await refresh(kind,'mine');setNote('Draft saved. No external action.')})};
- const decide=(r:DemoRecord,d:'approve'|'reject')=>void perform(async()=>{await jsonStagingClient.inputReview(kind,r.guid??r.id,d,reason);await refresh(kind,'review');setNote('Staging decision only; not legal certification.')});
+ const decide=(r:DemoRecord,d:'approve'|'reject')=>void perform(async()=>{await jsonStagingClient.inputReview(kind,r.guid??r.id,d,reason);await refresh(kind,'review');setNote('Review saved; not legal certification.')});
  return <section className="surface-card agri-panel agri-connected">
  <div className="section-eyebrow">AGRICULTURAL INPUTS</div><h2>Agricultural inputs</h2>
  <p>Manage input records, farm logs, supplier quotes and explore reviewed information.</p>

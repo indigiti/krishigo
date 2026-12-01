@@ -69,10 +69,11 @@ final class WeatherApi {
    if(!in_array($access,['noncommercial','commercial'],true)||($access==='commercial'&&$key===''))self::fail(503,'weather_access_not_configured');
    $dir=realpath(\kg_env('KRISHIGO_WEATHER_CACHE_DIR'));$web=realpath((string)($_SERVER['DOCUMENT_ROOT']??''));
    if($dir===false||$web===false||!is_dir($dir)||$dir===$web||str_starts_with($dir,$web.DIRECTORY_SEPARATOR)||str_starts_with($web,$dir.DIRECTORY_SEPARATOR))throw new \RuntimeException();
-   AccountApi::rate('weather',$user['name']??'public-weather',120,900);
    $file=$dir.'/weather-'.$id.'.json';$lock=$dir.'/weather-'.$id.'.lock';
    if(is_link($file)||is_link($lock))throw new \RuntimeException();
    $cached=self::read($file);if($cached!==null&&time()-$cached['retrieved_at']<1800)self::reply($cached,self::LOCATIONS[$id],false);
+   // Bound anonymous cache misses without charging cached forecasts to the shared budget.
+   AccountApi::rate('weather',$user['name']??'public-weather',120,900);
    $fp=fopen($lock,'c+');if(!$fp)throw new \RuntimeException();
    try{
     if(!flock($fp,LOCK_EX|LOCK_NB)){
