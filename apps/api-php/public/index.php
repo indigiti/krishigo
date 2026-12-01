@@ -34,6 +34,13 @@ if ($path === '/api/v1/mandi/daily' && kg_env('KRISHIGO_API_MODE') !== 'producti
     \KrishiGo\Json\LiveMandi::dispatch($method, $_GET);
 }
 
+// Private, owner-scoped farm field workspace; no external publication.
+if (str_starts_with($path,'/api/v1/staging/farm-fields')) {
+    require_once dirname(__DIR__).'/src/Json/Store.php';
+    require_once dirname(__DIR__).'/src/Json/FarmWorkspace.php';
+    \KrishiGo\Json\FarmWorkspace::dispatch($method,$path);
+}
+
 // Private module 11 input intelligence: same-origin, staging-only, fail-closed.
 if (str_starts_with($path, '/api/v1/staging/inputs/')) {
     require_once dirname(__DIR__).'/src/Modules/Registry.php';
@@ -166,16 +173,16 @@ if ($method === 'POST' && $path === '/api/v1/auth/login') {
     $firstAttempt = (int)($_SESSION['first_failure_at'] ?? time());
     if (time() - $firstAttempt > 900) { $attempts = 0; $firstAttempt = time(); }
     if ($attempts >= 5) kg_json(429, ['error' => 'temporarily_blocked']);
-    $valid = hash_equals(kg_env('KRISHIGO_STAGE_USERNAME'), $username) && password_verify($password, kg_env('KRISHIGO_STAGE_PASSWORD_HASH'));
+    $account=kg_stage_account($username);
+    $valid = password_verify($password,$account['hash']??'$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi.') && $account!==null && $account['active'];
     if (!$valid) {
         $_SESSION['failed_logins'] = $attempts + 1;
         $_SESSION['first_failure_at'] = $firstAttempt;
         kg_json(401, ['error' => 'invalid_credentials']);
     }
     session_regenerate_id(true);
-    $role = kg_env('KRISHIGO_STAGE_ROLE');
-    if (!in_array($role, ['farmer','buyer','fpo','editor','admin'], true)) $role = 'farmer';
-    $_SESSION['identity'] = ['name' => $username, 'role' => $role];
+    $_SESSION['identity'] = ['name' => $account['name'], 'role' => $account['role']];
+    $_SESSION['credential_revision']=hash('sha256',$account['hash']);
     $_SESSION['csrf'] = bin2hex(random_bytes(32));
     unset($_SESSION['failed_logins'], $_SESSION['first_failure_at']);
     kg_json(200, ['identity' => kg_identity(), 'csrf_token' => $_SESSION['csrf'], 'staging_only' => true]);

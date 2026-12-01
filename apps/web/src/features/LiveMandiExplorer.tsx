@@ -19,7 +19,11 @@ const date = (value: string) => {
 };
 function saveCSV(rows: MandiRecord[]) {
  const header: Array<keyof MandiRecord> = ['arrival_date','state','district','market','commodity','variety','grade','min_price','max_price','modal_price','price_unit'];
- const escape = (value: unknown) => '"' + String(value ?? '').replaceAll('"','""') + '"';
+ const escape = (value: unknown) => {
+  const raw=String(value??'');
+  const safe=typeof value==='string'&&/^[\s]*[=+@-]/.test(raw)?"'"+raw:raw;
+  return '"'+safe.replaceAll('"','""')+'"';
+ };
  const csv = [header.join(','), ...rows.map(item => header.map(field => escape(item[field])).join(','))].join('\r\n');
  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
  const link = document.createElement('a'); link.href = url; link.download = 'krishigo-agmarknet-mandi-prices.csv';
