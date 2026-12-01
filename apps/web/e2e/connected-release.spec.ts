@@ -136,3 +136,18 @@ test('every connected module preserves viewport width during service downtime',a
  }
  expect(errors).toEqual([]);
 });
+
+test('customer screens hide server diagnostics and admin controls during downtime',async({page})=>{
+ test.skip(process.env.KG_TEST_CONNECTED_RELEASE!=='1','Connected release only');
+ let adminRequests=0;
+ await page.route('**/api/v1/**',r=>{if(r.request().url().includes('/admin/service-readiness'))adminRequests++;return r.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'protected_staging_api_inactive'})});});
+ await page.goto('/krishigo/ai-farming-assistant/');
+ await expect(page.getByRole('heading',{name:'Farming knowledge assistant'})).toBeVisible();
+ await expect(page.getByText('The farming assistant is temporarily unavailable. Please try again later.')).toBeVisible();
+ await expect(page.locator('body')).not.toContainText('protected_staging_api_inactive');
+ await expect(page.locator('body')).not.toContainText('Account services are not connected');
+ await page.goto('/krishigo/admin/overview/');
+ await expect(page.getByText('This service is temporarily unavailable. Please try again later.')).toBeVisible();
+ await expect(page.getByText('Service activation & readiness')).toHaveCount(0);
+ expect(adminRequests).toBe(0);
+});
