@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace KrishiGo\Json;
+require_once __DIR__.'/MarketFallback.php';
 final class PublicMarket {
  private static function read(string $path):array {
   if(is_link($path)||!is_file($path)||filesize($path)>16777216)throw new \RuntimeException();
@@ -32,7 +33,8 @@ final class PublicMarket {
       $markets[]=array_intersect_key($r,array_flip(['market_id','name_en','state','district','records']));
      }
     }
-    self::send(200,['ok'=>true,'data'=>['markets'=>$markets,'count'=>count($markets)]]);
+    $state=MarketFallback::request($dir,'national',(bool)$markets);
+    self::send(200,['ok'=>true,'fallback_due'=>in_array($state,['queued','syncing'],true),'refresh_state'=>$state,'data'=>['markets'=>$markets,'count'=>count($markets)]]);
    }
    $key='pune';
    if($path!==$base.'/latest'){
@@ -50,15 +52,9 @@ final class PublicMarket {
     }
     $stamp=$doc['imported_at']??null;
    }
-   // The cron worker is the only network collector. Queue only a fixed source marker.
-   $signalKey=$key==='pune'?'pune':'national';$statusFile=$dir.'/'.$signalKey.'.status.json';
-   $last=null;if(is_file($statusFile)&&!is_link($statusFile)&&filesize($statusFile)<65536){$s=json_decode((string)file_get_contents($statusFile),true);$last=is_string($s['attempted_at']??null)?strtotime($s['attempted_at']):null;}
-   $due=!$last||time()-$last>=($key==='pune'?300:21600);
-   if(getenv('KRISHIGO_MARKET_SYNC')==='enabled'&&$due){
-    $marker=$dir.'/'.$signalKey.'.refresh-request';
-    if(!is_link($marker)&&!file_exists($marker)){$fp=@fopen($marker,'x');if($fp){chmod($marker,0600);fwrite($fp,"1\n");fclose($fp);}}
-   }
-   self::send(200,['ok'=>true,'fallback_due'=>$due||!$records,'data'=>['meta'=>['records'=>count($records),'imported_at'=>$stamp],'count'=>count($records),'records'=>$records]]);
+   $state=MarketFallback::request($dir,$key==='pune'?'pune':'national',(bool)$records);
+   $due=in_array($state,['queued','syncing'],true);
+   self::send(200,['ok'=>true,'fallback_due'=>$due,'refresh_state'=>$state,'data'=>['meta'=>['records'=>count($records),'imported_at'=>$stamp],'count'=>count($records),'records'=>$records]]);
   }catch(\Throwable $e){self::send(503,['error'=>'published_market_unavailable']);}
  }
 }

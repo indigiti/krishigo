@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cron-driven, bounded source synchronization. Web requests never execute this process."""
+"""Bounded scheduled or detached visitor synchronization."""
 import datetime as dt
 import fcntl
 import json
@@ -33,7 +33,7 @@ def due(root,entry,now):
     if not (root/("national-directory.json" if source=="national" else key+".json")).is_file() and d.get("status")!="failed":interval=60
     return last+interval<=now,last
 
-def tick(root, runner=core.run, now=None,national_only=False):
+def tick(root, runner=core.run, now=None,national_only=False,visitor=False):
     now=now if now is not None else dt.datetime.now(dt.timezone.utc).timestamp()
     lock=root/("national-worker.lock" if national_only else "sync-worker.lock")
     if lock.is_symlink():raise ValueError("unsafe worker lock")
@@ -41,8 +41,9 @@ def tick(root, runner=core.run, now=None,national_only=False):
         try:fcntl.flock(fp,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except BlockingIOError:return {"status":"busy"}
         heartbeat=root/("national-heartbeat.json" if national_only else "sync-heartbeat.json")
+        if not visitor:core.atomic(root/(("national" if national_only else "local")+"-cron-heartbeat.json"),{"schema":1,"heartbeat_at":core.stamp()})
         sources=configured(national_only)
-        info={"schema":1,"heartbeat_at":core.stamp(),"status":"running","configured":[x[0] for x in sources],"results":{}}
+        info={"schema":1,"heartbeat_at":core.stamp(),"status":"running","trigger":"visitor" if visitor else "cron","configured":[x[0] for x in sources],"results":{}}
         core.atomic(heartbeat,info)
         candidates=[]
         for entry in sources:
@@ -87,8 +88,13 @@ def main():
         import argparse
         parser=argparse.ArgumentParser(description=__doc__)
         parser.add_argument("--national-only",action="store_true")
+        parser.add_argument("--visitor",action="store_true")
         args=parser.parse_args()
-        result=tick(core.root_path(),national_only=args.national_only)
+        if args.visitor and os.getenv("KRISHIGO_VISITOR_SYNC")!="enabled":raise ValueError("visitor disabled")
+        if args.visitor:
+            import signal
+            signal.alarm(900 if args.national_only else 180)
+        result=tick(core.root_path(),national_only=args.national_only,visitor=args.visitor)
         print(json.dumps(result))
         return 1 if result.get("status")=="degraded" else 0
     except Exception as e:

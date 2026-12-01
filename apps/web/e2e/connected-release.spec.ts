@@ -92,7 +92,7 @@ test('published Pune rates work without private API or sign-in',async({page})=>{
  await expect(page.getByRole('heading',{name:'Pune APMC mandi prices'})).toBeVisible();
  await expect(page.getByRole('cell',{name:'₹150',exact:true})).toBeVisible();
  await expect(page.getByRole('cell',{name:'kg',exact:true})).toBeVisible();
- await expect(page.getByText('Pune APMC',{exact:true})).toBeVisible();
+ await expect(page.locator('.kg-market-source').getByText('Pune APMC',{exact:true})).toBeVisible();
  await expect(page.getByRole('link',{name:'Pune APMC',exact:true}).last()).toHaveCSS('text-decoration-line','none');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
  await page.getByRole('button',{name:'Night theme'}).click();
