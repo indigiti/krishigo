@@ -270,6 +270,16 @@ final class Store implements WorkflowRepository {
         });
     }
 
+    /** Only explicitly public-intent, reviewed records; never promotes old protected submissions. */
+    public function publicReviewedPage(string $domain,int $page,int $limit): array {
+        if($page<1||$page>500||$limit<1||$limit>50)throw new RuntimeException('FIELD_INVALID');
+        return $this->synchronized($domain,function(array $state)use($page,$limit){
+            $items=array_values(array_filter($state['doc']['records'],fn($r)=>$r['status']==='reviewed-demo'&&($r['fields']['public_browse']??null)==='yes'));
+            return ['items'=>array_map(self::visible(...),array_slice(array_reverse($items),($page-1)*$limit,$limit)),
+                    'page'=>$page,'limit'=>$limit,'total'=>count($items)];
+        });
+    }
+
     /** Service board lookup: only published listings may receive nonbinding enquiries. */
     public function reviewedRecord(string $domain,string $guid): array {
         return $this->synchronized($domain,function(array $state)use($guid){

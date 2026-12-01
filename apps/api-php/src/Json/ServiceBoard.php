@@ -35,15 +35,17 @@ final class ServiceBoard {
  }
  public static function dispatch(string $method,string $path):never{
   if(\kg_env('KRISHIGO_API_MODE')!=='staging'||\kg_env('KRISHIGO_JSON_WORKFLOWS')!=='enabled'||\kg_env('KRISHIGO_JSON_BOARDS')!=='enabled')self::fail(503,'service_board_not_enabled');
-  $u=\kg_require_roles(['farmer','buyer','fpo','editor','admin']);$actor=$u['name'];$staff=in_array($u['role'],['editor','admin'],true);
   if(!preg_match('~^/api/v1/service-board/(9|10|12|13|15|17|19|22|24)/(schema|listings|requests)(?:/('.RecordGuid::UUID.')/(review|withdraw|decision))?$~D',$path,$m))self::fail(404,'not_found');
   $id=(int)$m[1];$kind=$m[2];$listing='board-'.$id;$requests='board-request-'.$id;$schema=self::BOARDS[$id];
+  $browse=\kg_connected_release()&&$method==='GET'&&!isset($m[3])&&($kind==='schema'||($kind==='listings'&&($_GET['scope']??'published')==='published'));
+  $u=$browse?\kg_identity():\kg_require_roles(['farmer','buyer','fpo','editor','admin']);
+  $guest=$u===null;$actor=$u['name']??'';$staff=in_array($u['role']??'',['editor','admin'],true);
   if($id===19&&\kg_env('KRISHIGO_LIVESTOCK_BOARD')!=='enabled')self::fail(503,'livestock_compliance_approval_required');
   try{
    $dir=\kg_env('KRISHIGO_JSON_STORE_DIR');$registry=new \KrishiGo\Modules\Registry(dirname(__DIR__,2).'/fixtures/module-registry.json',$dir);
    $snapshot=$registry->snapshot();if(!$snapshot['configured'])self::fail(503,'module_store_required');
    $enabled=array_column($snapshot['modules'],'enabled','id');if(!($enabled[$id]??false))self::fail(404,'module_disabled');
-   if($method==='GET'&&$kind==='schema'&&!isset($m[3]))\kg_json(200,$schema+['can_post'=>!$staff,'can_review'=>$staff,'can_request'=>!$staff,'binding_booking'=>false]);
+   if($method==='GET'&&$kind==='schema'&&!isset($m[3]))\kg_json(200,$schema+['can_post'=>!$guest&&!$staff,'can_review'=>$staff,'can_request'=>!$guest&&!$staff,'binding_booking'=>false]);
    $store=new Store($dir);
    if($method==='GET'&&!isset($m[3])){
     $page=$_GET['page']??'1';if(!is_string($page)||!preg_match('/^[1-9][0-9]?$/D',$page))self::fail(422,'invalid_page');
@@ -52,9 +54,10 @@ final class ServiceBoard {
      $scope=$_GET['scope']??'published';
      if(!in_array($scope,['published','mine','review'],true))self::fail(422,'invalid_scope');
      if($scope==='review'&&!$staff)self::fail(403,'permission_denied');
-     $data=match($scope){'published'=>$store->reviewedPage($listing,(int)$page,30),'mine'=>$store->ownerPage($listing,$actor,(int)$page,30),default=>$store->records($listing,null,true)};
+     $data=match($scope){'published'=>$guest?$store->publicReviewedPage($listing,(int)$page,30):$store->reviewedPage($listing,(int)$page,30),'mine'=>$store->ownerPage($listing,$actor,(int)$page,30),default=>$store->records($listing,null,true)};
     }else self::fail(404,'not_found');
-    $data['items']=array_map(fn($r)=>self::row($r,$actor,$kind==='requests'),$data['items']);$data['verified_provider']=false;$data['binding_booking']=false;
+    $data['items']=array_map(fn($r)=>self::row($r,$actor,$kind==='requests'),$data['items']);
+    if($guest)$data['items']=array_map(static fn($r)=>['guid'=>$r['guid'],'status'=>'published','fields'=>array_intersect_key($r['fields'],$schema['fields']),'is_owner'=>false,'created_at'=>$r['created_at']],$data['items']);$data['verified_provider']=false;$data['binding_booking']=false;
     \kg_json(200,$data);
    }
    if($method!=='POST')self::fail(405,'method_not_allowed');
@@ -70,6 +73,7 @@ final class ServiceBoard {
       $fields[$name]=$v;
      }
     }
+    $fields['public_browse']=($body['public_consent']??null)===true?'yes':'no';
     $r=$store->create($listing,$actor,$fields,self::key());\kg_json($r['created']?201:200,['item'=>self::row($r['item'],$actor)]);
    }
    if($kind==='requests'&&!isset($m[3])){

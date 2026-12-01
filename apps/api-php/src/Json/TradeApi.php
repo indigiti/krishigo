@@ -44,7 +44,9 @@ final class TradeApi {
  }
  public static function dispatch(string $method,string $path):never{
   if(\kg_env('KRISHIGO_API_MODE')!=='staging'||\kg_env('KRISHIGO_JSON_WORKFLOWS')!=='enabled'||\kg_env('KRISHIGO_JSON_TRADE')!=='enabled')self::fail(503,'trade_not_enabled');
-  $user=\kg_require_roles(['farmer','buyer','fpo','editor','admin']);$owner=$user['name'];$role=$user['role'];
+  $browse=\kg_connected_release()&&$method==='GET'&&$path==='/api/v1/trade/offers'&&($_GET['scope']??'market')==='market';
+  $user=$browse?\kg_identity():\kg_require_roles(['farmer','buyer','fpo','editor','admin']);
+  $guest=$user===null;$owner=$user['name']??'';$role=$user['role']??'';
   try{
    $dir=realpath(\kg_env('KRISHIGO_JSON_STORE_DIR'));$web=realpath((string)($_SERVER['DOCUMENT_ROOT']??''));
    if($dir===false||$web===false||!is_dir($dir)||$dir===$web||str_starts_with($dir,$web.DIRECTORY_SEPARATOR))throw new \RuntimeException();
@@ -79,9 +81,11 @@ final class TradeApi {
       if(!in_array($scope,['market','mine','review'],true)||!is_string($q)||strlen($q)>100)self::fail(422,'invalid_query');
       if($scope==='review'&&!in_array($role,['admin','editor'],true))self::fail(403,'permission_denied');
       foreach(array_reverse($doc['offers']) as $r){
+       if($guest&&($r['public_browse']??false)!==true)continue;
        if(($scope==='market'&&$r['status']!=='published')||($scope==='mine'&&$r['owner']!==$owner)||($scope==='review'&&$r['status']!=='pending_review'))continue;
        if($q!==''&&stripos($r['crop'].' '.$r['district'].' '.$r['grade'],$q)===false)continue;
-       $rows[]=self::visible($r)+['is_owner'=>$r['owner']===$owner];
+       $row=self::visible($r)+['is_owner'=>$r['owner']===$owner];
+       $rows[]=$guest?array_intersect_key($row,array_flip(['guid','status','crop','district','grade','quantity_kg','price_paise_kg','revision','created_at','is_owner'])):$row;
       }
      }elseif($path==='/api/v1/trade/enquiries'){
       foreach(array_reverse($doc['enquiries']) as $r){
@@ -95,7 +99,7 @@ final class TradeApi {
      if(!in_array($role,['farmer','fpo'],true))self::fail(403,'permission_denied');
      if($r=self::replay($doc['offers'],$hash,$fingerprint))\kg_json(200,['item'=>$r]);
      if(count($doc['offers'])>=1000)self::fail(507,'trade_capacity_reached');
-     $id=RecordGuid::create();$row=['guid'=>$id,'owner'=>$owner,'status'=>'pending_review','crop'=>self::text($body,'crop',80),'district'=>self::text($body,'district',80),'grade'=>self::text($body,'grade',50),'quantity_kg'=>self::number($body,'quantity_kg',1,10000000),'price_paise_kg'=>self::number($body,'price_paise_kg',1,100000000),'revision'=>1,'created_at'=>gmdate('c'),'request_hash'=>$hash,'fingerprint'=>$fingerprint];
+     $id=RecordGuid::create();$row=['guid'=>$id,'owner'=>$owner,'status'=>'pending_review','public_browse'=>($body['public_consent']??null)===true,'crop'=>self::text($body,'crop',80),'district'=>self::text($body,'district',80),'grade'=>self::text($body,'grade',50),'quantity_kg'=>self::number($body,'quantity_kg',1,10000000),'price_paise_kg'=>self::number($body,'price_paise_kg',1,100000000),'revision'=>1,'created_at'=>gmdate('c'),'request_hash'=>$hash,'fingerprint'=>$fingerprint];
      $doc['offers'][$id]=$row;self::save($file,$doc);\kg_json(201,['item'=>self::visible($row)]);
     }
     if($path==='/api/v1/trade/enquiries'){
