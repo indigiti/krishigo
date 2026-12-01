@@ -31,6 +31,7 @@ class PilotHTTP(unittest.TestCase):
    KRISHIGO_API_MODE='staging',
    KRISHIGO_STAGE_AUTH='enabled',
    KRISHIGO_JSON_WORKFLOWS='enabled',
+   KRISHIGO_MANDI_ENABLED='disabled',
    KRISHIGO_STAGE_USERNAME='pilot-admin',
    KRISHIGO_STAGE_PASSWORD_HASH=PWD_HASH,
    KRISHIGO_STAGE_ROLE='admin',
@@ -78,6 +79,9 @@ class PilotHTTP(unittest.TestCase):
   code,modules=self.request('GET','/admin/module-controls')
   self.assertEqual(code,200)
   self.assertEqual(len(modules['modules']),25)
+  code,mandi=self.request('GET','/mandi/daily')
+  self.assertEqual(code,503)
+  self.assertEqual(mandi['error'],'mandi_feed_disabled')
   code,unknown=self.request('GET','/not-a-real-endpoint')
   self.assertEqual(code,404)
   self.assertEqual(unknown['error'],'not_found')

@@ -80,6 +80,26 @@ jobs:
           name: krishigo-staging-static-zip
           path: krishigo-staging-static.zip
           retention-days: 14
+      - name: Build dedicated connected JSON frontend
+        run: npm run build
+        env:
+          VITE_CONNECTED_JSON_RELEASE: '1'
+          VITE_DATA_MODE: mock
+          VITE_JSON_WORKFLOWS_MODE: api
+          VITE_JSON_API_BASE_URL: /krishigo/api/v1
+          VITE_MODULE_CONTROL_MODE: api
+          VITE_MODULE_API_BASE_URL: /krishigo/api/v1
+          VITE_MANDI_API_BASE_URL: /krishigo/api/v1/mandi/daily
+      - name: Package dedicated connected JSON candidate
+        working-directory: .
+        run: python3 tools/package_php_pilot.py --connected --output connected-json-review
+      - uses: actions/upload-artifact@v4
+        with:
+          name: krishigo-connected-json-review
+          path: connected-json-review/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
   browser:
     needs: web
     runs-on: ubuntu-latest
