@@ -110,7 +110,6 @@ if ($kgRoot !== false && $kgPublic !== false && $kgRoot !== $kgPublic &&
                     'KRISHIGO_JSON_REGISTRATION'=>'enabled',
                     'KRISHIGO_JSON_TRADE'=>'enabled',
                     'KRISHIGO_JSON_EDITORIAL'=>'enabled',
-                    'KRISHIGO_PUBLIC_LIBRARY'=>'enabled',
                     'KRISHIGO_JSON_BOARDS'=>'enabled',
                     'KRISHIGO_MARKET_DATA_DIR'=>$kgState.'/markets',
                     'KRISHIGO_MARKET_IMPORT'=>'enabled',
@@ -119,6 +118,9 @@ if ($kgRoot !== false && $kgPublic !== false && $kgRoot !== $kgPublic &&
                     'KRISHIGO_VISITOR_SYNC'=>'enabled',
                     'KRISHIGO_PHP_MARKET_FALLBACK'=>'enabled',
                 ];
+                // Do not automatically republish existing editorial collections.
+                $kgLibrary=$kgState.'/public-library.json';
+                if($kgSafeFile($kgLibrary,4096)&&json_decode((string)file_get_contents($kgLibrary),true)===['schema'=>1,'enabled'=>true])$kgDefaults['KRISHIGO_PUBLIC_LIBRARY']='enabled';
                 foreach ($kgDefaults as $kgKey=>$kgValue) if (getenv($kgKey)===false) putenv($kgKey.'='.$kgValue);
             }
         } catch (\Throwable $e) { /* fail closed; no configuration details sent to browser */ }
