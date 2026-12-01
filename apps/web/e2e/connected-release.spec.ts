@@ -201,3 +201,14 @@ test('return route cannot redirect outside KrishiGo',async({page})=>{
  await expect(page.getByRole('heading',{name:'My account',exact:true})).toBeVisible();
  await expect(page).toHaveURL(/\/krishigo\/account\/\?returnTo=/);
 });
+
+
+test('connected agricultural inputs uses the centralized login instead of pilot credentials',async({page})=>{
+ test.skip(process.env.KG_TEST_CONNECTED_RELEASE!=='1','Connected release only');
+ await page.route('**/api/v1/**',r=>r.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'protected_staging_api_inactive'})}));
+ await page.goto('/krishigo/agricultural-inputs/');
+ const panel=page.locator('.agri-connected');
+ await expect(panel.getByRole('heading',{name:'Agricultural inputs',exact:true})).toBeVisible();
+ await expect(panel.getByLabel('Password')).toHaveCount(0);
+ await expect(panel.getByRole('link',{name:'Sign in',exact:true})).toHaveAttribute('href','/krishigo/account/?returnTo=agricultural-inputs');
+});
