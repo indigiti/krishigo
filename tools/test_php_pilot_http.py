@@ -28,7 +28,7 @@ class PilotHTTP(unittest.TestCase):
   package(cls.folder)
   cls.storage=cls.folder/'private'/'runtime'
   cls.storage.mkdir()
-  cls.market=cls.folder/'private'/'markets';cls.market.mkdir();(cls.market/'history').mkdir()
+  cls.market=cls.folder/'private'/'markets';cls.market.mkdir(mode=0o700);(cls.market/'history').mkdir(mode=0o700)
   cls.media=cls.folder/'private'/'media';cls.media.mkdir(mode=0o700)
   cls.accounts=cls.folder/'private'/'accounts.json'
   cls.roster={'schema':1,'accounts':[
@@ -293,6 +293,10 @@ class PilotHTTP(unittest.TestCase):
   self.sign_in('pilot-farmer')
   key='agmarknet-ci-sync';base='/staging/market-data/rates?partition='+key
   (self.market/'national-heartbeat.json').write_text(json.dumps({'schema':1,'heartbeat_at':datetime.datetime.now(datetime.timezone.utc).isoformat(),'status':'healthy'}))
+  self.market.chmod(0o755)
+  try:
+   code,r=self.request('GET',base);self.assertEqual(code,200);self.assertEqual(r['sync']['state'],'scheduler_unavailable');self.assertFalse(r['sync']['queued'])
+  finally:self.market.chmod(0o700)
   code,r=self.request('GET',base);self.assertEqual(code,200);self.assertEqual(r['count'],0);self.assertEqual(r['sync']['state'],'queued')
   marker=self.market/'national.refresh-request';self.assertTrue(marker.is_file())
   code,r=self.request('GET',base);self.assertEqual(code,200);self.assertTrue(r['sync']['queued'])

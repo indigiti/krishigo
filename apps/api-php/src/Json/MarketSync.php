@@ -3,7 +3,7 @@ declare(strict_types=1);
 namespace KrishiGo\Json;
 require_once __DIR__.'/MarketFallback.php';
 
-/** Cheap read-side signals only. No subprocess, network call or secret returned. */
+/** Read-side synchronization status and controlled fixed-source wakeup. No secrets returned. */
 final class MarketSync {
  private static function read(string $path):array {
   if(is_link($path)||!is_file($path)||filesize($path)>65536)return [];
@@ -33,7 +33,7 @@ final class MarketSync {
   $running=$age!==null&&$age<=900&&($heartbeat['status']??null)==='running'&&($heartbeat['active_source']??null)===$source;
   $wake=$signal&&$enabled?MarketFallback::request($dir,$source,$hasSnapshot):'scheduled';
   $queued=$enabled&&is_file($dir.'/'.$source.'.refresh-request')&&!is_link($dir.'/'.$source.'.refresh-request');
-  $state=!$enabled?'not_configured':($running||$wake==='syncing'?'syncing':($wake==='queued'?'queued':(($attempt['status']??null)==='failed'&&!$due?'retry_cooldown':($age===null||$age>900?'scheduler_unavailable':($due?'due':'scheduled')))));
+  $state=!$enabled?'not_configured':($running||$wake==='syncing'?'syncing':($wake==='queued'?'queued':($wake==='unavailable'?'scheduler_unavailable':(($attempt['status']??null)==='failed'&&!$due?'retry_cooldown':($age===null||$age>900?'scheduler_unavailable':($due?'due':'scheduled'))))));
   return ['enabled'=>$enabled,'state'=>$state,'queued'=>$queued,'last_checked_at'=>$attempt['attempted_at']??null,'last_result'=>$attempt['status']??null,'heartbeat_at'=>$heartbeat['heartbeat_at']??null,'next_check_in_seconds'=>$attemptAge===null?0:max(0,$interval-$attemptAge)];
  }
 }
