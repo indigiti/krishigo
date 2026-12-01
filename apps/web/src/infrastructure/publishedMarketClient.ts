@@ -45,7 +45,7 @@ export function normalizePublished(body:unknown,selected?:string):PublishedRepor
   const date=reportDate(r.date),min=number(r.min),max=number(r.max),price=number(r.average),unit=str(r.unit);
   if(min>price||price>max||national&&(r.price_type!=='modal'||unit!=='quintal'))throw Error('Invalid published price range or unit');
   if(!national&&r.price_type!==undefined&&r.price_type!==null&&r.price_type!=='average')throw Error('Unexpected Pune price semantics');
-  return {market_id:id,market:str(r.market_name??r.market_name_en),commodity:str(r.name_en||r.source_name||r.name_mr),variety:str(r.variety,false),grade:str(r.grade,false),unit,price_type:national?'modal':'average',price,min,max,report_date:date,stale:(Date.parse(todayIST())-Date.parse(date))/86400000>1,source:national?'AGMARKNET via KrushiWorld':'Pune APMC via KrushiWorld'};
+  return {market_id:id,market:str(r.market_name||r.market_name_en),commodity:str(r.name_en||r.source_name||r.name_mr),variety:str(r.variety,false),grade:str(r.grade,false),unit,price_type:national?'modal':'average',price,min,max,report_date:date,stale:(Date.parse(todayIST())-Date.parse(date))/86400000>1,source:national?'AGMARKNET via KrushiWorld':'Pune APMC via KrushiWorld'};
  });
  return {status:items.length?'published_snapshot':'awaiting_import',count:items.length,items,refreshDue:root.fallback_due===true||items.length===0};
 }

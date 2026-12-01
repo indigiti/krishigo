@@ -114,4 +114,25 @@ test('national report retains modal semantics and rejects invalid price range',a
  invalid=true;await page.getByRole('button',{name:'Refresh data'}).click();
  await expect(page.getByText(/KrushiWorld did not return a valid market report/)).toBeVisible();
  await expect(page.getByRole('cell',{name:'₹300',exact:true})).toHaveCount(0);
+ await expect(page.getByRole('cell',{name:'₹150',exact:true})).toBeVisible();
+});
+
+
+test('every connected module preserves viewport width during service downtime',async({page})=>{
+ test.skip(process.env.KG_TEST_CONNECTED_RELEASE!=='1','Connected release only');
+ test.setTimeout(120000);
+ const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.route('**/api/v1/**',r=>r.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'provider_unavailable'})}));
+ await page.goto('/krishigo/');
+ const routes=await page.locator('.kg-connected-grid button').count();expect(routes).toBe(25);
+ const links=await page.locator('.kg-connected-nav nav a').count();expect(links).toBeGreaterThan(10);
+ // Navigate via the actual discovery controls, not hardcoded or invented routes.
+ for(let i=0;i<routes;i++){
+  await page.goto('/krishigo/');
+  await page.locator('.kg-connected-grid button').nth(i).click();
+  await expect(page.locator('.kg-connected-content')).toBeVisible();
+  await expect(page.locator('.kg-connected-content')).not.toContainText('This route is unavailable. No fallback data is presented.');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
+ }
+ expect(errors).toEqual([]);
 });
