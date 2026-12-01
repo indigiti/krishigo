@@ -1,3 +1,4 @@
+import {loginHref} from './urlEngine';
 import {customerMessage} from '../infrastructure/customerMessages';
 import {useCallback,useEffect,useState,type FormEvent} from 'react';
 import {ArrowRight,CheckCircle2,ClipboardList,Leaf,LockKeyhole,RefreshCw,ShieldCheck,Search,Users} from 'lucide-react';
@@ -16,6 +17,7 @@ const safeError=(e:unknown)=>e instanceof Error?e.message:'request_failed';
 /** Dedicated, code-split module view. PHP, never browser role labels, owns authorization. */
 export default function ConnectedDomainPanel({domain}:{domain:DemoDomain}){
  const cfg=titles[domain];
+ const connected=import.meta.env.VITE_CONNECTED_JSON_RELEASE==='1';
  const [identity,setIdentity]=useState<DemoIdentity>(null);
  const [authReady,setAuthReady]=useState(false);
  const [login,setLogin]=useState({username:'',password:''});
@@ -75,7 +77,7 @@ export default function ConnectedDomainPanel({domain}:{domain:DemoDomain}){
   void action(async()=>{
    await jsonStagingClient.create(domain,data);setFields({});setFollowup('');
    await refresh();
-  },cfg.notice);
+  },connected?'Observation saved to your private records.':cfg.notice);
  }
  function findMatches(){
   void action(async()=>{
@@ -94,21 +96,21 @@ export default function ConnectedDomainPanel({domain}:{domain:DemoDomain}){
  const visible=records.filter(r=>JSON.stringify(r.fields).toLowerCase().includes(search.toLowerCase()));
  return <section className="module-console connected-domain" aria-label={domain+' JSON staging module'}>
   <div className="page-heading"><div>
-   <div className="eyebrow">KRISHIGO · CONNECTED MODULE <span className="demo-pill">PROTECTED STAGING</span></div>
+   {!connected&&<div className="eyebrow">KRISHIGO · CONNECTED MODULE <span className="demo-pill">PROTECTED STAGING</span></div>}
    <h1>{cfg.title}</h1><p>{cfg.subtitle}</p>
   </div></div>
-  <p className="page-disclaimer">Only fictional JSON test records. The PHP API requires private, protected same-origin hosting. No live trade, notifications, third-party data or crop diagnosis.</p>
+  {!connected&&<p className="page-disclaimer">Only fictional JSON test records. The PHP API requires private, protected same-origin hosting. No live trade, notifications, third-party data or crop diagnosis.</p>}
   {error&&<div role="alert" className="module-warning">{customerMessage(error)}</div>}
   {status&&<div role="status" className="workspace-notice"><CheckCircle2 size={17}/>{status}</div>}
   {!ready?<p role="status">Checking staging credentials…</p>:
-  !identity?<form className="surface-card workspace-form" onSubmit={signIn}>
+  !identity?(connected?<div className="kg-service-empty"><h2>Private observations</h2><p>Sign in to save and manage your own crop observations.</p><a className="btn btn-primary" href={loginHref()}>Sign in</a></div>:<form className="surface-card workspace-form" onSubmit={signIn}>
     <h3><LockKeyhole size={18}/> Protected staging login</h3>
     <label>Username<input aria-label="Staging username" autoComplete="username" maxLength={100} required value={login.username} onChange={e=>setLogin(s=>({...s,username:e.target.value}))}/></label>
     <label>Password<input aria-label="Staging password" autoComplete="current-password" type="password" required value={login.password} onChange={e=>setLogin(s=>({...s,password:e.target.value}))}/></label>
     <button className="btn btn-primary" disabled={!authReady||working}>Sign in</button>
-   </form>:
+   </form>):
    <>
-    <div className="module-controls"><strong><ShieldCheck size={17}/> {identity.name} · {identity.role} · DEMO</strong>
+    <div className="module-controls"><strong><ShieldCheck size={17}/> {identity.name} · {identity.role}{!connected&&' · DEMO'}</strong>
      <button className="btn btn-soft" disabled={working} onClick={signOut}>Sign out</button>
      <button className="btn btn-soft" disabled={working} onClick={()=>void action(refresh,'Module records refreshed.')}><RefreshCw size={16}/> Refresh</button>
     </div>
@@ -132,10 +134,10 @@ export default function ConnectedDomainPanel({domain}:{domain:DemoDomain}){
      {domain==='plant'&&<p className="page-disclaimer"><Leaf size={15}/> Symptoms are observations only. No inference or pesticide advice is generated.</p>}
     </form>
     <div className="surface-card connected-results">
-      <div className="section-head"><div><div className="section-eyebrow">STAGING RECORDS</div><h3>{domain==='plant'?'Private case history':'Saved and reviewed records'}</h3></div></div>
+      <div className="section-head"><div>{!connected&&<div className="section-eyebrow">STAGING RECORDS</div>}<h3>{domain==='plant'?'Private case history':'Saved and reviewed records'}</h3></div></div>
       {domain!=='plant'&&<label className="connected-checkbox"><input aria-label="My drafts only" checked={mine} type="checkbox" onChange={e=>setMine(e.target.checked)}/> My drafts only</label>}
       <label className="workspace-search"><Search size={16}/><input aria-label="Filter records" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Filter records"/></label>
-      <div className="connected-record-list">{visible.length===0?<p>No matching records. New test drafts require review before appearing in the sample public feed.</p>:
+      <div className="connected-record-list">{visible.length===0?<p>{connected?'No matching observations yet.':'No matching records. New test drafts require review before appearing in the sample public feed.'}</p>:
        visible.map(r=><article key={r.id} className="connected-record"><span className="section-eyebrow">#{r.id} · {r.status}</span>
         <strong>{r.fields.crop||r.fields.title||r.fields.topic||r.fields.service_type||'Demo record'}</strong>
         <p>{Object.entries(r.fields).map(([key,val])=>key.replaceAll('_',' ')+': '+val).join(' · ')}</p></article>)}

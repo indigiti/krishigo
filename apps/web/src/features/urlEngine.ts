@@ -31,3 +31,22 @@ export function canonicalize(){
  const target=href(route);
  if(window.location.pathname!==target||window.location.hash)window.history.replaceState(null,'',target+window.location.search);
 }
+
+// Only registered internal route keys may become post-login destinations.
+export function returnRoute(value:string|null):string|null{
+ return value&&value!=='account'&&map.has(value)?value:null;
+}
+export function loginHref(key=currentRoute(),intent?:string):string{
+ const destination=returnRoute(key);
+ if(!destination)return href('account');
+ const q=new URLSearchParams({returnTo:destination});
+ if(intent&&['participate','enquire','post','manage'].includes(intent))q.set('intent',intent);
+ return href('account')+'?'+q.toString();
+}
+export function completeLogin():boolean{
+ const dest=returnRoute(new URLSearchParams(window.location.search).get('returnTo'));
+ if(!dest)return false;
+ // Replace login history; do not replay or submit any mutation.
+ window.location.replace(href(dest));
+ return true;
+}
