@@ -8,14 +8,26 @@ final class FarmWorkspace {
   if(\kg_env('KRISHIGO_API_MODE')!=='staging'||\kg_env('KRISHIGO_JSON_WORKFLOWS')!=='enabled')\kg_json(404,['error'=>'not_found']);
   $user=\kg_require_roles(['farmer','fpo','admin']);
   try {
-   $store=new Store(\kg_env('KRISHIGO_JSON_STORE_DIR'));
+   $dir=\kg_env('KRISHIGO_JSON_STORE_DIR');
+   $registry=new \KrishiGo\Modules\Registry(dirname(__DIR__,2).'/fixtures/module-registry.json',$dir);
+   $state=$registry->snapshot();
+   if(!$state['configured'])\kg_json(503,['error'=>'module_store_required']);
+   foreach($state['modules'] as $mod)if($mod['id']===21&&!$mod['enabled'])\kg_json(404,['error'=>'module_disabled']);
+   $store=new Store($dir);
    $domain='farm-fields';$owner=$user['name'];
    if($method==='GET'&&$path==='/api/v1/staging/farm-fields'){
-    $result=$store->records($domain,$owner);
-    \kg_json(200,['items'=>$result['items'],'private'=>true,'staging_only'=>true,'limit'=>30]);
+    $page=$_GET['page']??'1';
+    if(!is_string($page)||!preg_match('/^[1-9][0-9]{0,2}$/D',$page)||(int)$page>500)\kg_json(422,['error'=>'invalid_page']);
+    $result=$store->ownerPage($domain,$owner,(int)$page,30);
+    \kg_json(200,$result+['private'=>true,'staging_only'=>true]);
    }
    if(!in_array($method,['POST','PATCH'],true))\kg_json(405,['error'=>'method_not_allowed']);
    \kg_check_csrf();
+   \kg_begin_session();
+   $now=time();$since=(int)($_SESSION['farm_window']??$now);$count=(int)($_SESSION['farm_count']??0);
+   if($now-$since>=900){$since=$now;$count=0;}
+   if($count>=60)\kg_json(429,['error'=>'staging_rate_limit']);
+   $_SESSION['farm_window']=$since;$_SESSION['farm_count']=$count+1;
    $body=\kg_json_input(2048);
    $fields=[];
    foreach(['name'=>100,'district'=>80,'crop'=>80] as $key=>$max){

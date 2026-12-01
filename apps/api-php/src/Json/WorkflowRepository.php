@@ -8,5 +8,7 @@ interface WorkflowRepository {
  public function create(string $domain,string $owner,array $fields,string $requestKey): array;
  public function review(string $domain,int $id,string $decision,?string $reviewer=null,?string $reason=null): array;
  public function deleteOwned(string $domain,int $id,string $owner): bool;
+ public function ownerPage(string $domain,string $owner,int $page,int $limit): array;
+ public function updateOwned(string $domain,int $id,string $owner,int $expected,array $fields): array;
  public function health(): array;
 }

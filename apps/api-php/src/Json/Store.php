@@ -232,6 +232,17 @@ final class Store implements WorkflowRepository {
         });
     }
 
+    /** Bounded, newest-first page. Filtering occurs under the domain lock. */
+    public function ownerPage(string $domain,string $owner,int $page,int $limit): array {
+        if($page<1||$page>500||$limit<1||$limit>50)throw new RuntimeException('FIELD_INVALID');
+        return $this->synchronized($domain,function(array $state)use($owner,$page,$limit){
+            $items=array_values(array_filter($state['doc']['records'],fn($r)=>hash_equals($r['owner'],$owner)));
+            $total=count($items);
+            return ['items'=>array_map(self::visible(...),array_slice(array_reverse($items),($page-1)*$limit,$limit)),
+                    'page'=>$page,'limit'=>$limit,'total'=>$total,'recovered'=>$state['recovered']];
+        });
+    }
+
     /** Owner-scoped optimistic update; fields are validated by the domain service. */
     public function updateOwned(string $domain,int $id,string $owner,int $expected,array $fields): array {
         return $this->synchronized($domain,function(array $state) use($domain,$id,$owner,$expected,$fields){

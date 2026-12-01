@@ -37,6 +37,7 @@ if ($path === '/api/v1/mandi/daily' && kg_env('KRISHIGO_API_MODE') !== 'producti
 // Private, owner-scoped farm field workspace; no external publication.
 if (str_starts_with($path,'/api/v1/staging/farm-fields')) {
     require_once dirname(__DIR__).'/src/Json/Store.php';
+    require_once dirname(__DIR__).'/src/Modules/Registry.php';
     require_once dirname(__DIR__).'/src/Json/FarmWorkspace.php';
     \KrishiGo\Json\FarmWorkspace::dispatch($method,$path);
 }

@@ -3,6 +3,7 @@ import { Sprout, Menu, X, ArrowRight, ShieldCheck } from 'lucide-react';
 import registry from '../config/module-registry.json';
 import type { DemoDomain } from '../infrastructure/jsonStagingClient';
 import './connectedJsonApp.css';
+import {moduleName,navCopy,type NavigationLanguage} from './connectedNavigation';
 
 const Farm = lazy(() => import('./FarmWorkspace'));
 const Domain = lazy(() => import('./ConnectedDomainPanel'));
@@ -25,6 +26,11 @@ function depth(id:number) { return id===1?'Source feed · configuration required
 export default function ConnectedJsonApp(){
  const [route,setRoute]=useState(currentRoute);
  const [open,setOpen]=useState(false);
+ const [language,setLanguage]=useState<NavigationLanguage>('en');
+ const [query,setQuery]=useState('');
+ const labels=navCopy[language];
+ const name=(m:{id:number;name:string})=>moduleName(language,m.id,m.name);
+ const visible=registry.modules.filter(m=>[m.name,name(m),m.key].some(s=>s.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())));
  useEffect(()=>{
   const onHash=()=>{setRoute(currentRoute());setOpen(false);window.scrollTo(0,0);};
   window.addEventListener('hashchange',onHash);
@@ -35,23 +41,24 @@ export default function ConnectedJsonApp(){
  return <div className="kg-connected app-shell">
   <aside className={'kg-connected-nav'+(open?' is-open':'')} aria-label="Main navigation">
    <a href="#home" className="kg-connected-brand"><Sprout size={25}/> KrishiGo</a>
-   <p className="kg-connected-nav-label">Core workspaces</p>
-   <nav><a href="#farm" aria-current={route==='farm'?'page':undefined}>My farm</a>{registry.modules.filter(m=>core.includes(m.id)).map(m=><a key={m.id} href={'#'+m.key} aria-current={route===m.key?'page':undefined}>{m.name}</a>)}</nav>
-   <p className="kg-connected-nav-label">Other workspaces · draft only</p>
-   <nav>{registry.modules.filter(m=>!core.includes(m.id)).map(m=><a key={m.id} href={'#'+m.key} aria-current={route===m.key?'page':undefined}>{m.name}</a>)}</nav>
-   <p className="kg-connected-nav-label">Operations</p>
-   <nav><a href="#operations">Protected records</a><a href="#admin">Module controls</a></nav>
+   <p className="kg-connected-nav-label">{labels.core}</p>
+   <nav><a href="#farm" aria-current={route==='farm'?'page':undefined}>{labels.farm}</a>{registry.modules.filter(m=>core.includes(m.id)).map(m=><a key={m.id} href={'#'+m.key} aria-current={route===m.key?'page':undefined}>{name(m)}</a>)}</nav>
+   <p className="kg-connected-nav-label">{labels.other}</p>
+   <nav>{registry.modules.filter(m=>!core.includes(m.id)).map(m=><a key={m.id} href={'#'+m.key} aria-current={route===m.key?'page':undefined}>{name(m)}</a>)}</nav>
+   <p className="kg-connected-nav-label">{labels.operations}</p>
+   <nav><a href="#operations">{labels.records}</a><a href="#admin">{labels.admin}</a></nav>
   </aside>
   {open&&<button className="kg-connected-backdrop" aria-label="Close navigation" onClick={()=>setOpen(false)}/>}
   <div className="kg-connected-main">
-   <header className="kg-connected-header"><button className="icon-button kg-connected-menu" aria-label={open?'Close navigation':'Open navigation'} aria-expanded={open} onClick={()=>setOpen(v=>!v)}>{open?<X/>:<Menu/>}</button><strong>{mod?.name??(route==='home'?'Home':route==='admin'?'Administration':route==='farm'?'My farm':'Protected records')}</strong><span>JSON staging</span></header>
+   <header className="kg-connected-header"><button className="icon-button kg-connected-menu" aria-label={open?'Close navigation':'Open navigation'} aria-expanded={open} onClick={()=>setOpen(v=>!v)}>{open?<X/>:<Menu/>}</button><strong>{mod?name(mod):route==='home'?labels.home:route==='admin'?labels.admin:route==='farm'?labels.farm:labels.records}</strong><label>{labels.language} <select aria-label="Navigation language" value={language} onChange={e=>setLanguage(e.target.value as NavigationLanguage)}><option value="en">English</option><option value="mr">मराठी</option><option value="hi">हिन्दी</option></select></label><span>JSON staging</span></header>
    <main className="kg-connected-content">
     <div className="kg-connected-notice" role="note"><ShieldCheck size={19}/><span>Protected pilot. No database or fictional market dashboard. Pilot records are not verified commerce; external services require separate approval.</span></div>
     <Suspense fallback={<p role="status">Loading workspace…</p>}>
     {route==='home'&&<><div className="kg-connected-intro"><h1>Your agricultural workspace</h1><p>Access source-backed market information and protected JSON pilot records. Unfinished services are explicitly identified.</p></div>
-     <h2>My farm</h2><button className="surface-card kg-connected-tile" onClick={()=>navigate('farm')}><strong>Manage fields</strong><small>Private persistent farm records</small><ArrowRight size={18}/></button><h2>Core workspaces</h2><div className="kg-connected-grid">{registry.modules.filter(m=>core.includes(m.id)).map(m=><button key={m.id} onClick={()=>navigate(m.key)} className="surface-card kg-connected-tile"><strong>{m.name}</strong><small>{depth(m.id)}</small><ArrowRight size={18}/></button>)}</div>
-     <h2>Other modules</h2><p>These modules currently support private research or planning drafts only, not external service delivery.</p>
-     <div className="kg-connected-grid">{registry.modules.filter(m=>!core.includes(m.id)).map(m=><button key={m.id} onClick={()=>navigate(m.key)} className="surface-card kg-connected-tile"><strong>{m.name}</strong><small>{depth(m.id)}</small><ArrowRight size={18}/></button>)}</div>
+     <label>{labels.search}<input aria-label="Find a module" value={query} onChange={e=>setQuery(e.target.value)} placeholder={labels.search}/></label><h2>{labels.farm}</h2><button className="surface-card kg-connected-tile" onClick={()=>navigate('farm')}><strong>Manage fields</strong><small>Private persistent farm records</small><ArrowRight size={18}/></button><h2>{labels.core}</h2><div className="kg-connected-grid">{visible.filter(m=>core.includes(m.id)).map(m=><button key={m.id} onClick={()=>navigate(m.key)} className="surface-card kg-connected-tile"><strong>{name(m)}</strong><small>{depth(m.id)}</small><ArrowRight size={18}/></button>)}</div>
+     <h2>{labels.other}</h2><p>These modules currently support private research or planning drafts only, not external service delivery.</p>
+     <div className="kg-connected-grid">{visible.filter(m=>!core.includes(m.id)).map(m=><button key={m.id} onClick={()=>navigate(m.key)} className="surface-card kg-connected-tile"><strong>{name(m)}</strong><small>{depth(m.id)}</small><ArrowRight size={18}/></button>)}</div>
+    {visible.length===0&&<p role="status">No matching modules.</p>}
     </>}
     {route==='farm'&&<Farm/>}
     {route==='operations'&&<Operations/>}
