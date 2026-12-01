@@ -10,6 +10,7 @@ export const domainFields: Record<DemoDomain, Array<{key:string;label:string;kin
 };
 export type ModuleDraftField={key:string;label:string;type:'text'|'integer'|'date'|'enum'|'https_url';max?:number;options?:string[];example:string|number};
 export type ModuleDraftSchema={schema:1;module_id:number;staging_only:true;delivery_enabled:false;purpose:string;roles:string[];fields:ModuleDraftField[]};
+export type AccountProfile={username:string;guid:string|null;display_name:string;district:string;language:string;role:string;active:boolean;verified_identity:false};
 export type DemoIdentity = {name:string;role:string;demo:boolean}|null;
 export type DemoRecord={id:number;guid?:string;owner:string;status:string;fields:Record<string,string|number>;created_at:string};
 export type QueueJob={id:number;kind:string;status:string;attempts:number;max_attempts:number;created_at:string;result?:Record<string,unknown>;last_error?:string};
@@ -32,6 +33,13 @@ export class JsonStagingClient {
  async commodityRates(exchange:string,commodity:string,date:string,offset:number){return this.call<{status:string;count:number;trade_date?:string;report_age_days?:number;items:Array<{commodity:string;symbol:string;contract_id:string;expiry:string;currency:string;quote_unit:string;open:number|null;high:number|null;low:number|null;close:number|null;settlement:number|null;volume:number|null;open_interest:number|null}>}>('GET','/staging/commodities/rates?'+new URLSearchParams({exchange,commodity,date:date||'latest',offset:String(offset)}));}
  async marketRates(partition:string,offset=0){return this.call<{status:string;count:number;imported_at?:string;items:Array<{commodity:string;market:string;price:number;min:number;max:number;unit:string;price_type:string;report_date:string;stale:boolean;source:string;grade?:string;tax_basis?:string;tender_id?:string;payment_date?:string;lifting_date?:string}>}>('GET','/staging/market-data/rates?'+new URLSearchParams({partition,offset:String(offset)}));}
  async marketStatus(partition:string){return this.call<{sources:Record<string,{status:string;attempted_at:string|null;count:number|null}>}>('GET','/staging/market-data/status?'+new URLSearchParams({partition}));}
+ async register(body:{username:string;display_name:string;password:string;role:string}){return this.call<{status:string}>('POST','/auth/register',body);}
+ async profile(){return this.call<{profile:AccountProfile}>('GET','/account/profile');}
+ async saveProfile(body:{display_name:string;district:string;language:string}){return this.call<{profile:AccountProfile}>('PATCH','/account/profile',body);}
+ async changePassword(current_password:string,new_password:string){return this.call('POST','/account/password',{current_password,new_password});}
+ async accounts(){return this.call<{accounts:AccountProfile[]}>('GET','/admin/accounts');}
+ async accountActive(username:string,active:boolean){return this.call('POST','/admin/accounts',{username,active});}
+ async dashboard(){return this.call<{collections:Array<{domain:string;count:number;recent:Array<{guid:string|null;status:string;created_at:string}>}>}>('GET','/account/dashboard');}
  async initialize(){const a=await this.call<{csrf_token:string}>('GET','/auth/csrf');this.csrf=a.csrf_token;}
  async identity(){return this.call<{identity:DemoIdentity}>('GET','/auth/me');}
  async login(username:string,password:string){

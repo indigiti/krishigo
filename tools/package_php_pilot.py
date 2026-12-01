@@ -14,7 +14,7 @@ from package_staging import ROOT
 
 SRC = ROOT / 'apps' / 'api-php'
 BACKEND = (
-    'public/index.php', 'src/Core.php',
+    'public/index.php', 'src/Core.php', 'src/Json/AccountApi.php',
     'src/Modules/Registry.php',
     'src/Json/Api.php', 'src/Json/Doctor.php',
     'src/Json/Services.php', 'src/Json/Store.php', 'src/Json/WorkflowRepository.php', 'src/Json/RecordGuid.php', 'src/Json/FarmWorkspace.php',
@@ -109,7 +109,8 @@ def package(destination: Path, connected: bool = False) -> dict:
         shutil.copyfile(source, target)
     api = public / 'api' / 'v1'
     api.mkdir(parents=True, exist_ok=True)
-    (api / 'index.php').write_text(FRONT, encoding='utf-8')
+    entry = FRONT.replace('declare(strict_types=1);', "declare(strict_types=1);\ndefine('KG_CONNECTED_RELEASE', true);", 1) if connected else FRONT
+    (api / 'index.php').write_text(entry, encoding='utf-8')
     (api / '.htaccess').write_text(CHILD_RULES, encoding='utf-8')
     apache = public / '.htaccess'
     rules = apache.read_text(encoding='utf-8')

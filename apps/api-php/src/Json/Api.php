@@ -25,6 +25,7 @@ final class Api {
     public static function dispatch(string $method,string $path): never {
         if(\kg_env('KRISHIGO_JSON_WORKFLOWS')!=='enabled')\kg_json(404,['error'=>'json_workflows_disabled']);
         if(!\kg_stage_auth_enabled())\kg_json(503,['error'=>'staging_auth_required']);
+        if(\kg_connected_release())\kg_require_roles(['farmer','buyer','fpo','editor','admin']);
         $dir=\kg_env('KRISHIGO_JSON_STORE_DIR');
         if($dir==='')\kg_json(503,['error'=>'json_store_not_configured']);
         try{

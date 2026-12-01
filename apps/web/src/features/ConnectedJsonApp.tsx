@@ -7,6 +7,7 @@ import {moduleName,navCopy,type NavigationLanguage} from './connectedNavigation'
 import {href,currentRoute,navigate,canonicalize} from './urlEngine';
 import RouteBoundary from './RouteBoundary';
 
+const Account = lazy(() => import('./AccountWorkspace'));
 const Farm = lazy(() => import('./FarmWorkspace'));
 const Domain = lazy(() => import('./ConnectedDomainPanel'));
 const Mandi = lazy(() => import('./LiveMandiExplorer'));
@@ -39,11 +40,11 @@ export default function ConnectedJsonApp(){
   <aside className={'kg-connected-nav'+(open?' is-open':'')} aria-label="Main navigation">
    <a href={href('home')} className="kg-connected-brand"><Sprout size={25}/> KrishiGo</a>
    <p className="kg-connected-nav-label">{labels.core}</p>
-   <nav><a href={href('farm')} aria-current={route==='farm'?'page':undefined}>{labels.farm}</a>{registry.modules.filter(m=>core.includes(m.id)).map(m=><a key={m.id} href={href(m.key)} aria-current={route===m.key?'page':undefined}>{name(m)}</a>)}</nav>
+   <nav><a href={href('account')}>My account</a><a href={href('farm')} aria-current={route==='farm'?'page':undefined}>{labels.farm}</a>{registry.modules.filter(m=>core.includes(m.id)).map(m=><a key={m.id} href={href(m.key)} aria-current={route===m.key?'page':undefined}>{name(m)}</a>)}</nav>
    <p className="kg-connected-nav-label">{labels.other}</p>
    <nav>{registry.modules.filter(m=>!core.includes(m.id)).map(m=><a key={m.id} href={href(m.key)} aria-current={route===m.key?'page':undefined}>{name(m)}</a>)}</nav>
    <p className="kg-connected-nav-label">{labels.operations}</p>
-   <nav><a href={href('commodities')}>Commodity markets</a><a href={href('sugar')}>Sugar intelligence</a><a href={href('operations')}>{labels.records}</a><a href={href('admin')}>{labels.admin}</a></nav>
+   <nav><a href={href('commodities')}>Commodity markets</a><a href={href('sugar')}>Sugar intelligence</a><a href={href('operations')}>{labels.records}</a><a href={href('admin')}>{labels.admin}</a><a href={href('account-admin')}>User management</a></nav>
   </aside>
   {open&&<button className="kg-connected-backdrop" aria-label="Close navigation" onClick={()=>setOpen(false)}/>}
   <div className="kg-connected-main">
@@ -52,12 +53,13 @@ export default function ConnectedJsonApp(){
     <div className="kg-connected-notice" role="note"><ShieldCheck size={19}/><span>Protected pilot. No database or fictional market dashboard. Pilot records are not verified commerce; external services require separate approval.</span></div>
     <RouteBoundary key={route}><Suspense fallback={<p role="status">Loading workspace…</p>}>
     {route==='home'&&<><div className="kg-connected-intro"><h1>Your agricultural workspace</h1><p>Access source-backed market information and protected JSON pilot records. Unfinished services are explicitly identified.</p></div>
-     <label>{labels.search}<input aria-label="Find a module" value={query} onChange={e=>setQuery(e.target.value)} placeholder={labels.search}/></label><h2>{labels.farm}</h2><button className="surface-card kg-connected-tile" onClick={()=>navigate('farm')}><strong>Manage fields</strong><small>Private persistent farm records</small><ArrowRight size={18}/></button><h2>{labels.core}</h2><div className="kg-connected-grid">{visible.filter(m=>core.includes(m.id)).map(m=><button key={m.id} onClick={()=>navigate(m.key)} className="surface-card kg-connected-tile"><strong>{name(m)}</strong><small>{depth(m.id)}</small><ArrowRight size={18}/></button>)}</div>
+     <label>{labels.search}<input aria-label="Find a module" value={query} onChange={e=>setQuery(e.target.value)} placeholder={labels.search}/></label><a className="btn btn-soft" href={href('account')}>Sign in / create account</a><h2>{labels.farm}</h2><button className="surface-card kg-connected-tile" onClick={()=>navigate('farm')}><strong>Manage fields</strong><small>Private persistent farm records</small><ArrowRight size={18}/></button><h2>{labels.core}</h2><div className="kg-connected-grid">{visible.filter(m=>core.includes(m.id)).map(m=><button key={m.id} onClick={()=>navigate(m.key)} className="surface-card kg-connected-tile"><strong>{name(m)}</strong><small>{depth(m.id)}</small><ArrowRight size={18}/></button>)}</div>
      <h2>{labels.other}</h2><p>These modules currently support private research or planning drafts only, not external service delivery.</p>
      <div className="kg-connected-grid">{visible.filter(m=>!core.includes(m.id)).map(m=><button key={m.id} onClick={()=>navigate(m.key)} className="surface-card kg-connected-tile"><strong>{name(m)}</strong><small>{depth(m.id)}</small><ArrowRight size={18}/></button>)}</div>
     {visible.length===0&&<p role="status">No matching modules.</p>}
     </>}
     {route==='not-found'&&<section><h1>Page not found</h1><a href={href('home')}>Return to KrishiGo</a></section>}
+    {(route==='account'||route==='account-admin')&&<Account admin={route==='account-admin'}/>}
     {route==='farm'&&<Farm/>}
     {route==='mandi-pune'&&<Operations key={route} initialTab="market" initialPartition="pune"/>}
     {route==='mandi-india'&&<Mandi/>}

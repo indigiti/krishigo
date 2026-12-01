@@ -27,6 +27,12 @@ if (kg_env('KRISHIGO_API_MODE') === 'production') {
     \KrishiGo\Production\Api::dispatch($method, $path);
 }
 
+// Connected account management is separate from legacy SQL and fixture modes.
+if (in_array($path,['/api/v1/auth/register','/api/v1/account/profile','/api/v1/account/password','/api/v1/account/dashboard','/api/v1/admin/accounts'],true)) {
+    require_once dirname(__DIR__).'/src/Json/AccountApi.php';
+    \KrishiGo\Json\AccountApi::dispatch($method,$path);
+}
+
 // Optional government daily mandi feed. Unlike demo fixtures, this endpoint never fabricates rates.
 // Enabled only on reviewed staging hosts with an OGD key and private JSON cache.
 if ($path === '/api/v1/mandi/daily' && kg_env('KRISHIGO_API_MODE') !== 'production') {
@@ -135,6 +141,11 @@ if ($method === 'OPTIONS') kg_json(405, ['error' => 'cross_origin_not_supported'
 
 if (in_array($method, ['GET','HEAD'], true)) {
     if ($path === '/healthz') kg_json(200, ['ok' => true, 'service' => 'krishigo-api']);
+    if (kg_connected_release() && in_array($path,['/api/v1/status','/api/v1/capabilities'],true))kg_json(200,[
+        'ok'=>true,'mode'=>'connected-json','database'=>'none','fixtures'=>false,
+        'registration'=>kg_env('KRISHIGO_JSON_REGISTRATION')==='enabled'&&kg_stage_auth_enabled()&&kg_env('KRISHIGO_STAGE_ACCOUNTS_FILE')!=='',
+        'plant_diagnosis'=>false,'verified_identity'=>false,'external_delivery'=>false
+    ]);
     if ($path === '/api/v1/status' || $path === '/api/v1/capabilities') kg_json(200, [
         'ok' => true, 'service' => 'krishigo-api', 'stage' => 'M2-fixtures',
         'database' => 'disabled', 'fixtures' => 'fictional', 'public_writes' => false,
@@ -153,6 +164,7 @@ if (in_array($method, ['GET','HEAD'], true)) {
         kg_fixture_record('listings', (int)$matches[1]);
     }
     if ($path === '/api/v1/admin/review-cases') {
+        if(kg_connected_release())kg_json(404,['error'=>'fixture_disabled']);
         kg_require_roles(['editor','admin']);
         kg_json(200, ['demo' => true, 'writes_enabled' => false, 'items' => [
             ['id' => 'RV-101', 'type' => 'profile', 'status' => 'sample_pending', 'reason' => 'Sample seller identity evidence required'],
@@ -168,6 +180,7 @@ if (in_array($method, ['GET','HEAD'], true)) {
         kg_json(200, ['identity' => kg_identity(), 'staging_only' => true]);
     }
     if ($path === '/api/v1/admin/moderation') {
+        if(kg_connected_release())kg_json(404,['error'=>'fixture_disabled']);
         kg_require_roles(['editor','admin']);
         kg_json(200, ['items' => [
             ['id' => 'demo-1', 'type' => 'community', 'reason' => 'Example pending review', 'status' => 'sample'],
@@ -182,6 +195,10 @@ if ($method === 'POST' && $path === '/api/v1/auth/login') {
     $username = $input['username'] ?? null;
     $password = $input['password'] ?? null;
     if (!is_string($username) || !is_string($password) || strlen($username) > 100 || strlen($password) > 200) kg_json(422, ['error' => 'invalid_credentials']);
+    if(kg_connected_release()){
+        require_once dirname(__DIR__).'/src/Json/AccountApi.php';
+        \KrishiGo\Json\AccountApi::rate('login',strtolower($username),20,900);
+    }
     kg_begin_session();
     $attempts = (int)($_SESSION['failed_logins'] ?? 0);
     $firstAttempt = (int)($_SESSION['first_failure_at'] ?? time());

@@ -1,7 +1,7 @@
 import registry from '../config/module-registry.json';
 export const BASE='/krishigo/';
 const fixed:Record<string,string>={
- home:'',farm:'farm',operations:'admin/imports',admin:'admin',
+ home:'',account:'account', 'account-admin':'admin/accounts',farm:'farm',operations:'admin/imports',admin:'admin',
  'mandi-prices':'mandi','buy-sell-marketplace':'marketplace',
  'mandi-pune':'mandi/pune','mandi-india':'mandi/india',
  commodities:'commodities','commodity-mcx':'commodities/mcx','commodity-ncdex':'commodities/ncdex',
