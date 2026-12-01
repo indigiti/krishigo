@@ -12,7 +12,9 @@ function csv(rows:PublishedRate[]){
 export default function PublishedMandi({national=false}:{national?:boolean}){
  const [directory,setDirectory]=useState<PublishedMarket[]>([]),[directoryError,setDirectoryError]=useState(''),[district,setDistrict]=useState(''),[state,setState]=useState('Maharashtra'),[market,setMarket]=useState(''),[query,setQuery]=useState(''),[date,setDate]=useState(''),[puneMarket,setPuneMarket]=useState(''),[page,setPage]=useState(1),[retry,setRetry]=useState(0);
  const [data,setData]=useState<PublishedReport|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
- useEffect(()=>{if(!national)return;const controller=new AbortController();setDirectoryError('');readNationalDirectory(controller.signal).then(v=>{if(!controller.signal.aborted)setDirectory(v);}).catch(()=>{if(!controller.signal.aborted)setDirectoryError('National market directory is unavailable. Retry to check the source.');});return()=>controller.abort();},[national,retry]);
+ useEffect(()=>{if(!national)return;const controller=new AbortController();let timer:ReturnType<typeof setTimeout>|undefined;let tries=0;setDirectoryError('');
+  async function load(){try{const v=await readNationalDirectory(controller.signal);if(controller.signal.aborted)return;setDirectory(old=>v.length||!old.length?v:old);setDirectoryError('');if(!v.length&&tries++<8)timer=setTimeout(()=>void load(),20000);}catch{if(!controller.signal.aborted){setDirectoryError('National market directory is unavailable. Retry to check the source.');if(tries++<3)timer=setTimeout(()=>void load(),20000);}}}
+  void load();return()=>{controller.abort();if(timer!==undefined)clearTimeout(timer);};},[national,retry]);
  useEffect(()=>{setPage(1);},[query,date,puneMarket,market]);
  useEffect(()=>{setData(null);setError('');},[national,market]);
  useEffect(()=>{
@@ -22,7 +24,7 @@ export default function PublishedMandi({national=false}:{national?:boolean}){
   async function load(first=false){
    if(first)setBusy(true);
    try{const report=await(national?readNationalPublished(market,controller.signal):readPunePublished(controller.signal));if(controller.signal.aborted)return;setData(old=>report.count||!old?.count?report:old);setError(!report.count?'Source has not published a report yet.':'');
-    if(report.refreshDue&&attempts++<5)timer=setTimeout(()=>void load(),20000);
+    if(report.refreshDue&&attempts++<8)timer=setTimeout(()=>void load(),20000);
    }catch{if(!controller.signal.aborted){setError('The source did not return a valid market report. Existing prices, if any, remain visible.');if(attempts++<5)timer=setTimeout(()=>void load(),20000);}}
    finally{if(!controller.signal.aborted)setBusy(false);}
   }
@@ -44,7 +46,7 @@ export default function PublishedMandi({national=false}:{national?:boolean}){
  <label>Search commodity<div className="kg-search-field"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Crop, variety or market" maxLength={100}/></div></label><label>Observation date<input type="date" value={date} onChange={e=>setDate(e.target.value)}/></label>
  </div>
  {directoryError&&<p className="kg-market-warning" role="alert">{directoryError}</p>}
- {error&&<div className="kg-market-warning" role="alert"><AlertCircle size={20}/><span>{error} Automatic rechecks are limited to five attempts.</span></div>}
+ {error&&<div className="kg-market-warning" role="alert"><AlertCircle size={20}/><span>{error} Automatic rechecks are limited.</span></div>}
  {busy&&<p role="status" className="kg-market-warning">Reading published market reports…</p>}
  {national&&!market&&!directoryError&&<div className="surface-card kg-empty"><MapPin size={34}/><strong>Select a market to view its published rates</strong><p>{directory.length?directory.length.toLocaleString('en-IN')+' national markets in the source directory.':'Loading available national markets…'}</p></div>}
  {data&&<><div className="kg-overview-cards"><div className="surface-card kg-metric"><small>Matching records</small><strong>{filtered.length.toLocaleString('en-IN')}</strong><p>From published source report</p></div><div className="surface-card kg-metric"><small>Latest observation</small><strong>{lastDate||'Unavailable'}</strong><p>Original report date, not fetch time</p></div><div className="surface-card kg-metric"><small>Price basis</small><strong>{national?'Modal':'Average'}</strong><p>INR · unit shown on each row</p></div></div>

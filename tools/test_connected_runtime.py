@@ -26,6 +26,7 @@ class ConnectedRuntime(unittest.TestCase):
    shutil.move(str(bundle/'private'),str(private))
    env={k:v for k,v in os.environ.items() if not k.startswith('KRISHIGO_')}
    env['KRISHIGO_ALLOW_HTTP_LOCAL']='1'
+   env['KRISHIGO_VISITOR_SYNC']='disabled' # never contact real upstream in CI
    sock=socket.socket();sock.bind(('127.0.0.1',0));port=sock.getsockname()[1];sock.close()
    front=public/'krishigo/api/v1/index.php'
    server=subprocess.Popen(['php','-S',f'127.0.0.1:{port}','-t',str(public),str(front)],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)

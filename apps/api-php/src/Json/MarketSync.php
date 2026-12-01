@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace KrishiGo\Json;
+require_once __DIR__.'/MarketFallback.php';
 
 /** Cheap read-side signals only. No subprocess, network call or secret returned. */
 final class MarketSync {
@@ -15,30 +16,24 @@ final class MarketSync {
  }
  private static function configured(string $key):bool{
   if($key==='pune')return true;
-  if(str_starts_with($key,'agmarknet-'))return in_array($key,array_map('trim',explode(',',\kg_env('KRISHIGO_SYNC_NATIONAL_MARKETS'))),true);
+  if(str_starts_with($key,'agmarknet-'))return MarketFallback::enabled('national');
   if(!in_array($key,['sugar-wholesale','sugar-tenders'],true))return false;
   $suffix=$key==='sugar-wholesale'?'WHOLESALE':'TENDERS';$url=\kg_env('KRISHIGO_SUGAR_'.$suffix.'_URL');$p=parse_url($url);
   return \kg_env('KRISHIGO_SUGAR_AUTOMATIC')==='enabled'&&trim(\kg_env('KRISHIGO_SUGAR_RIGHTS_REFERENCE'))!==''&&is_array($p)&&($p['scheme']??'')==='https'&&in_array($p['host']??'',['www.chinimandi.com','chinimandi.com'],true)&&in_array($p['port']??443,[443],true)&&!isset($p['user'])&&!isset($p['pass'])&&!isset($p['fragment'])&&!empty($p['path']);
  }
  public static function describe(string $dir,string $key,bool $hasSnapshot,bool $signal=true):array{
   $enabled=\kg_env('KRISHIGO_MARKET_SYNC')==='enabled'&&self::configured($key);
-  $heartbeat=self::read($dir.'/sync-heartbeat.json');
-  $attempt=self::read($dir.'/'.$key.'.status.json');
+  $source=str_starts_with($key,'agmarknet-')?'national':$key;
+  $heartbeat=self::read($dir.'/'.($source==='national'?'national-heartbeat':'sync-heartbeat').'.json');
+  $attempt=self::read($dir.'/'.$source.'.status.json');
   $age=self::age($heartbeat['heartbeat_at']??null);$attemptAge=self::age($attempt['attempted_at']??null);
-  $interval=($attempt['status']??null)==='failed'?3600:($key==='pune'?300:(str_starts_with($key,'agmarknet-')?21600:1800));
+  $interval=($attempt['status']??null)==='failed'?($source==='pune'?60:3600):($source==='pune'?60:($source==='national'?21600:1800));
   if(!$hasSnapshot&&($attempt['status']??null)!=='failed')$interval=60;
   $due=$attemptAge===null||$attemptAge>=$interval;
-  $running=$age!==null&&$age<=900&&($heartbeat['status']??null)==='running'&&($heartbeat['active_source']??null)===$key;
-  $queued=false;
-  if($enabled&&$due&&!$running&&$signal){
-   $path=$dir.'/'.$key.'.refresh-request';
-   // Exclusive creation bounds repeated visitor requests to one tiny private marker per partition.
-   if(!is_link($path)&&!file_exists($path)){
-    $fp=@fopen($path,'x');if($fp){chmod($path,0600);fwrite($fp,"1\n");fclose($fp);}
-   }
-   $queued=is_file($path)&&!is_link($path);
-  }elseif($enabled)$queued=is_file($dir.'/'.$key.'.refresh-request')&&!is_link($dir.'/'.$key.'.refresh-request');
-  $state=!$enabled?'not_configured':($age===null||$age>900?'scheduler_unavailable':($running?'syncing':(($attempt['status']??null)==='failed'&&!$due?'retry_cooldown':($queued?'queued':($due?'due':'scheduled')))));
+  $running=$age!==null&&$age<=900&&($heartbeat['status']??null)==='running'&&($heartbeat['active_source']??null)===$source;
+  $wake=$signal&&$enabled?MarketFallback::request($dir,$source,$hasSnapshot):'scheduled';
+  $queued=$enabled&&is_file($dir.'/'.$source.'.refresh-request')&&!is_link($dir.'/'.$source.'.refresh-request');
+  $state=!$enabled?'not_configured':($running||$wake==='syncing'?'syncing':($wake==='queued'?'queued':(($attempt['status']??null)==='failed'&&!$due?'retry_cooldown':($age===null||$age>900?'scheduler_unavailable':($due?'due':'scheduled')))));
   return ['enabled'=>$enabled,'state'=>$state,'queued'=>$queued,'last_checked_at'=>$attempt['attempted_at']??null,'last_result'=>$attempt['status']??null,'heartbeat_at'=>$heartbeat['heartbeat_at']??null,'next_check_in_seconds'=>$attemptAge===null?0:max(0,$interval-$attemptAge)];
  }
 }
