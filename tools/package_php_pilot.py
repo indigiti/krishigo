@@ -22,7 +22,7 @@ BACKEND = (
     'src/Json/InputContracts.php', 'src/Json/Inputs.php',
     'src/Json/MarketData.php', 'src/Json/PublicMarket.php', 'src/Json/MarketSync.php', 'src/Json/MarketFallback.php', 'src/Json/PunePhpFallback.php', 'bin/market_launch.py', 'bin/market_import.py', 'bin/market_sync.py', 'bin/native_market/__init__.py', 'bin/native_market/pune.py', 'bin/native_market/national.py', 'bin/native_market/config.json', 'bin/native_market/commodity_map.json',
     'src/Json/CommodityData.php', 'bin/commodity_import.py', 'bin/provision_runtime.py', 'fixtures/commodity-exchanges.json',
-    'fixtures/catalog.json', 'fixtures/module-registry.json',
+    'fixtures/catalog.json', 'fixtures/module-registry.json', 'fixtures/official-sources.json',
     'fixtures/module-workflow-contracts.json', 'src/Json/Contracts.php',
 )
 
@@ -169,13 +169,12 @@ def package(destination: Path, connected: bool = False) -> dict:
     private = destination / 'private' / 'api-service'
     payload = tuple(p for p in BACKEND if not connected or p != 'fixtures/catalog.json')
     for relative in payload:
-        source = SRC / relative
+        source = ROOT / 'apps/web/src/config/official-sources.json' if relative == 'fixtures/official-sources.json' else SRC / relative
         if not source.is_file() or source.is_symlink():
             raise ValueError('Missing or unsafe private source: ' + relative)
         target = private / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target)
-    shutil.copyfile(ROOT / 'apps/web/src/config/official-sources.json', private / 'fixtures/official-sources.json')
     api = public / 'api' / 'v1'
     api.mkdir(parents=True, exist_ok=True)
     entry = FRONT.replace('declare(strict_types=1);', "declare(strict_types=1);\ndefine('KG_CONNECTED_RELEASE', true);\n"+CONNECTED_BOOTSTRAP, 1) if connected else FRONT
