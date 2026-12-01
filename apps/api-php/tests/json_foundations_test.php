@@ -24,6 +24,11 @@ try {
  check(kg_stage_auth_enabled(),'roster auth enabled');
  check(kg_stage_account('farmer-one')['active']&&kg_stage_account('buyer-two')['active']===false,'account states');
  check(kg_stage_account('unknown')===null,'unknown account');
- chmod($accounts,0644);check(!kg_stage_auth_enabled(),'permissions fail closed');
+ check(chmod($accounts,0644),'set insecure test permissions');
+ check(!kg_stage_auth_enabled(),'permissions fail closed');
+ check(kg_stage_account('farmer-one')===null,'insecure roster cannot authenticate');
+ check(chmod($accounts,0600),'restore private test permissions');
+ check(kg_stage_auth_enabled(),'private roster accepted after permission recovery');
+ check(kg_stage_account('farmer-one')['active'],'valid account remains available');
  echo "JSON foundations tests passed\n";
 }finally{foreach(glob($dir.'/*') as $file){if(is_dir($file))rmdir($file);else unlink($file);}rmdir($dir);}

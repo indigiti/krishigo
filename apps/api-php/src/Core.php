@@ -64,11 +64,25 @@ function kg_json_input(int $max = 2048): array {
 function kg_stage_accounts(): ?array {
     $path=kg_env('KRISHIGO_STAGE_ACCOUNTS_FILE');
     if($path==='') return null;
+    // Recheck permissions on every access, including changes within one PHP request.
+    clearstatcache(true);
     $real=realpath($path);$public=realpath((string)($_SERVER['DOCUMENT_ROOT']??''));
-    if($real===false || $public===false || is_link($path) || !is_file($real) ||
-       $real===$public || str_starts_with($real,$public.DIRECTORY_SEPARATOR) ||
-       filesize($real)>262144 || (fileperms($real)&0077)!==0) throw new RuntimeException('accounts_unavailable');
-    try {$doc=json_decode((string)file_get_contents($real),true,16,JSON_THROW_ON_ERROR);}
+    if($real===false || $public===false || is_link($path) ||
+       $real===$public || str_starts_with($real,$public.DIRECTORY_SEPARATOR)) throw new RuntimeException('accounts_unavailable');
+    $before=@lstat($real);
+    if(!is_array($before)||($before['mode']&0170000)!==0100000||($before['mode']&0077)!==0||$before['size']>262144)throw new RuntimeException('accounts_unavailable');
+    $fp=@fopen($real,'rb');
+    if($fp===false)throw new RuntimeException('accounts_unavailable');
+    try {
+        // Inspect the opened descriptor rather than trusting PHP's cached path metadata.
+        $opened=fstat($fp);
+        if(!is_array($opened)||($opened['mode']&0170000)!==0100000||($opened['mode']&0077)!==0||
+           $opened['size']>262144||$opened['dev']!==$before['dev']||$opened['ino']!==$before['ino'])throw new RuntimeException('accounts_unavailable');
+        $raw=stream_get_contents($fp,262145);
+        $after=fstat($fp);
+        if(!is_string($raw)||strlen($raw)>262144||!is_array($after)||($after['mode']&0077)!==0)throw new RuntimeException('accounts_unavailable');
+    } finally {fclose($fp);}
+    try {$doc=json_decode($raw,true,16,JSON_THROW_ON_ERROR);}
     catch(JsonException $e){throw new RuntimeException('accounts_unavailable');}
     if(!is_array($doc)||($doc['schema']??null)!==1||!is_array($doc['accounts']??null)||
        !array_is_list($doc['accounts'])||count($doc['accounts'])>500)throw new RuntimeException('accounts_unavailable');
