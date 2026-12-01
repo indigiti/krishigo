@@ -174,7 +174,7 @@ jobs:
       - name: Test stable record GUID migration and owner isolation
         run: php -l apps/api-php/src/Json/RecordGuid.php && php apps/api-php/tests/record_guid_test.php
       - name: Test isolated market import engine
-        run: php -l apps/api-php/src/Json/MarketData.php && php -l apps/api-php/src/Json/MarketSync.php && python3 apps/api-php/tests/market_import_test.py -v && python3 apps/api-php/tests/market_sync_test.py -v && python3 apps/api-php/tests/native_market_test.py -v
+        run: php -l apps/api-php/src/Json/MarketData.php && php -l apps/api-php/src/Json/MarketSync.php && python3 apps/api-php/tests/market_import_test.py -v && python3 apps/api-php/tests/market_sync_test.py -v && python3 apps/api-php/tests/native_market_test.py -v && python3 apps/api-php/tests/market_fallback_test.py -v
       - name: Test exchange EOD import engine
         run: php -l apps/api-php/src/Json/CommodityData.php && python3 apps/api-php/tests/commodity_import_test.py -v
       - name: Synthetic local PHP latency baseline (not Cloudways RUM)

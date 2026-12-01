@@ -54,6 +54,10 @@ final class MarketFallback {
    $probe=@fopen($workerLock,'c+');if(!$probe)return 'unavailable';
    try{if(!flock($probe,LOCK_EX|LOCK_NB))return 'syncing';}finally{fclose($probe);}
    rewind($fp);ftruncate($fp,0);fwrite($fp,(string)time());fflush($fp);
+   $heartbeat=self::read($dir.'/'.($lane==='national'?'national-heartbeat':'sync-heartbeat').'.json');
+   $seen=is_string($heartbeat['heartbeat_at']??null)?strtotime($heartbeat['heartbeat_at']):false;
+   // A detached launch that never reached the worker heartbeat can fall back to PHP.
+   if($source==='pune'&&$last>0&&($seen===false||$seen<$last)&&self::env('KRISHIGO_PHP_MARKET_FALLBACK')==='enabled'&&function_exists('fastcgi_finish_request')&&function_exists('curl_init')&&class_exists(\DOMDocument::class))return self::phpFallback($dir,$source);
    $bin=dirname(__DIR__,2).'/bin/market_launch.py';
    $python=self::env('KRISHIGO_PYTHON_BIN')?:'/usr/bin/python3';
    if(!preg_match('~^/[A-Za-z0-9_./-]+$~D',$python)||!is_executable($python)||!is_file($bin)||is_link($bin)||!function_exists('proc_open'))return self::phpFallback($dir,$source);

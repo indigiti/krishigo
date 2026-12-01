@@ -25,6 +25,16 @@ class SyncTests(unittest.TestCase):
             self.assertFalse((root/"pune.refresh-request").exists())
             self.assertEqual(sync.tick(root,runner)["results"],{})
             self.assertTrue((root/"sync-heartbeat.json").is_file())
+    def test_visitor_does_not_fake_cron_heartbeat(self):
+        with tempfile.TemporaryDirectory() as d,patch.dict(os.environ,{"KRISHIGO_OGD_API_KEY":"","KRISHIGO_SUGAR_AUTOMATIC":"disabled"},clear=False):
+            root=Path(d)
+            def runner(*args,**kwargs):return {"status":"imported"}
+            sync.tick(root,runner,visitor=True)
+            self.assertFalse((root/"local-cron-heartbeat.json").exists())
+            self.assertEqual(core.read(root/"sync-heartbeat.json")["trigger"],"visitor")
+            sync.tick(root,runner)
+            self.assertTrue((root/"local-cron-heartbeat.json").is_file())
+            self.assertEqual(core.read(root/"sync-heartbeat.json")["trigger"],"cron")
     def test_sugar_requires_license_and_fixed_domain(self):
         with patch.dict(os.environ,{"KRISHIGO_SUGAR_AUTOMATIC":"enabled","KRISHIGO_SUGAR_RIGHTS_REFERENCE":"TEST ONLY","KRISHIGO_SUGAR_WHOLESALE_URL":"https://example.org/feed"},clear=False):
             with self.assertRaises(ValueError):core.sugar_url("sugar-wholesale")

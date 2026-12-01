@@ -53,7 +53,8 @@ class PilotHTTP(unittest.TestCase):
    KRISHIGO_WEATHER_ENABLED='disabled',
    KRISHIGO_MARKET_IMPORT='enabled',
    KRISHIGO_MARKET_SYNC='enabled',
-   KRISHIGO_SYNC_NATIONAL_MARKETS='agmarknet-ci-sync',
+   KRISHIGO_OGD_API_KEY='ci-only-no-external-requests',
+   KRISHIGO_VISITOR_SYNC='disabled',
    KRISHIGO_SUGAR_AUTOMATIC='disabled',
    KRISHIGO_MARKET_DATA_DIR=str(cls.market),
    KRISHIGO_PUBLIC_ROOT=str(cls.folder/'public'),
@@ -291,13 +292,13 @@ class PilotHTTP(unittest.TestCase):
  def test_market_refresh_signal_and_last_good(self):
   self.sign_in('pilot-farmer')
   key='agmarknet-ci-sync';base='/staging/market-data/rates?partition='+key
-  (self.market/'sync-heartbeat.json').write_text(json.dumps({'schema':1,'heartbeat_at':datetime.datetime.now(datetime.timezone.utc).isoformat(),'status':'healthy'}))
+  (self.market/'national-heartbeat.json').write_text(json.dumps({'schema':1,'heartbeat_at':datetime.datetime.now(datetime.timezone.utc).isoformat(),'status':'healthy'}))
   code,r=self.request('GET',base);self.assertEqual(code,200);self.assertEqual(r['count'],0);self.assertEqual(r['sync']['state'],'queued')
-  marker=self.market/(key+'.refresh-request');self.assertTrue(marker.is_file())
+  marker=self.market/'national.refresh-request';self.assertTrue(marker.is_file())
   code,r=self.request('GET',base);self.assertEqual(code,200);self.assertTrue(r['sync']['queued'])
   row={'source':'CI only','market':'CI market','commodity':'Test crop','report_date':'2026-01-01','price':20,'min':15,'max':25,'unit':'quintal','price_type':'modal'}
   (self.market/(key+'.json')).write_text(json.dumps({'schema':1,'partition':key,'imported_at':'2026-01-01T00:00:00Z','records':[row]}))
-  (self.market/(key+'.status.json')).write_text(json.dumps({'status':'failed','attempted_at':datetime.datetime.now(datetime.timezone.utc).isoformat()}))
+  (self.market/'national.status.json').write_text(json.dumps({'status':'failed','attempted_at':datetime.datetime.now(datetime.timezone.utc).isoformat()}))
   code,r=self.request('GET',base);self.assertEqual(code,200);self.assertEqual(r['sync']['state'],'retry_cooldown');self.assertEqual(r['items'][0]['price'],20)
   code,r=self.request('GET','/staging/market-data/rates?partition=sugar-wholesale');self.assertEqual(code,200);self.assertFalse(r['sync']['enabled'])
  def test_service_readiness_admin_only(self):

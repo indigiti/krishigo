@@ -53,7 +53,9 @@ final class PublicMarket {
     $stamp=$doc['imported_at']??null;
    }
    $state=MarketFallback::request($dir,$key==='pune'?'pune':'national',(bool)$records);
-   $due=in_array($state,['queued','syncing'],true);
+   // Partial Pune coverage must not stop bounded polling between individual feed steps.
+   $feeds=$key==='pune'?count(array_unique(array_column($doc['records']??[],'feed'))):null;
+   $due=in_array($state,['queued','syncing'],true)||($key==='pune'&&MarketFallback::enabled('pune')&&$feeds<19&&$state==='scheduled');
    self::send(200,['ok'=>true,'fallback_due'=>$due,'refresh_state'=>$state,'data'=>['meta'=>['records'=>count($records),'imported_at'=>$stamp],'count'=>count($records),'records'=>$records]]);
   }catch(\Throwable $e){self::send(503,['error'=>'published_market_unavailable']);}
  }
