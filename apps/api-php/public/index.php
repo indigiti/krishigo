@@ -28,6 +28,12 @@ if (kg_env('KRISHIGO_API_MODE') === 'production') {
 }
 
 
+// Separate exchange EOD quotes from physical market data.
+if (str_starts_with($path, '/api/v1/staging/commodities/')) {
+    require_once dirname(__DIR__).'/src/Modules/Registry.php';
+    require_once dirname(__DIR__).'/src/Json/CommodityData.php';
+    \KrishiGo\Json\CommodityData::dispatch($method,$path);
+}
 // Opt-in read-only market data, independent of fictional staging drafts.
 if (str_starts_with($path, '/api/v1/staging/market-data/')) {
     require_once dirname(__DIR__).'/src/Modules/Registry.php';
