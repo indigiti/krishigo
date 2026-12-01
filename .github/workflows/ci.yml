@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   web:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: apps/web
@@ -103,17 +103,9 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 14
-      - name: Upload canonical connected DigiOps candidate
-        uses: actions/upload-artifact@v4
-        with:
-          name: digiops-release
-          path: connected-json-review/
-          include-hidden-files: true
-          if-no-files-found: error
-          retention-days: 30
   browser:
     needs: web
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: apps/web
@@ -128,7 +120,16 @@ jobs:
           name: krishigo-staging-dist
           path: apps/web/dist
       - name: Install Chromium and system dependencies
-        run: npx playwright install --with-deps chromium
+        timeout-minutes: 15
+        run: |
+          for attempt in 1 2 3; do
+            if timeout --kill-after=10s 240s npx playwright install --with-deps chromium; then
+              exit 0
+            fi
+            echo "::warning::Chromium installation attempt ${attempt} failed"
+            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 10)); fi
+          done
+          exit 1
       - name: Test desktop and mobile interactions
         run: npm run test:e2e
       - name: Build opt-in shared JSON mode and verify module activation in Chromium
@@ -156,7 +157,7 @@ jobs:
             apps/web/playwright-report/
           retention-days: 14
   php:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Lint PHP test API
@@ -190,7 +191,7 @@ jobs:
 
   production-mysql:
     name: Isolated production-candidate MySQL regression
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     services:
       mysql:
         image: mysql:8.0
@@ -215,10 +216,53 @@ jobs:
       - uses: actions/checkout@v4
       - name: Enable PHP MySQL PDO extension
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y php-mysql
-          php -m | grep -i pdo_mysql
+          if php -m | grep -qi '^pdo_mysql
       - name: Exercise existing M8 multiuser API on isolated MySQL
         run: python3 apps/api-php/tests/production_integration.py -v
       - name: Exercise M20-M25 platform contracts and cross-role isolation
         run: python3 apps/api-php/tests/platform_integration.py -v
+; then exit 0; fi
+          for attempt in 1 2 3; do
+            if sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update -qq &&
+               sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y php-mysql &&
+               php -m | grep -qi '^pdo_mysql
+      - name: Exercise existing M8 multiuser API on isolated MySQL
+        run: python3 apps/api-php/tests/production_integration.py -v
+      - name: Exercise M20-M25 platform contracts and cross-role isolation
+        run: python3 apps/api-php/tests/platform_integration.py -v
+; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 10)); fi
+          done
+          exit 1
+      - name: Exercise existing M8 multiuser API on isolated MySQL
+        run: python3 apps/api-php/tests/production_integration.py -v
+      - name: Exercise M20-M25 platform contracts and cross-role isolation
+        run: python3 apps/api-php/tests/platform_integration.py -v
+
+  release:
+    name: Verified DigiOps release
+    needs: [web, browser, php, production-mysql]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: krishigo-connected-json-review
+          path: connected-json-review
+      - name: Verify release boundaries and required entrypoints
+        run: |
+          python3 tools/check_connected_payload.py connected-json-review
+          test -f connected-json-review/RELEASE.json
+          test -f connected-json-review/public/.htaccess
+          test -f connected-json-review/public/api/v1/.htaccess
+          test -f connected-json-review/private/api-service/public/index.php
+      - name: Publish canonical DigiOps artifact after all regressions pass
+        uses: actions/upload-artifact@v4
+        with:
+          name: digiops-release
+          path: connected-json-review/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
