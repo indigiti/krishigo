@@ -1,3 +1,4 @@
+import {customerMessage} from '../infrastructure/customerMessages';
 import {useEffect,useState,type FormEvent} from 'react';
 import {jsonStagingClient as api,type CropSeries,type DemoIdentity} from '../infrastructure/jsonStagingClient';
 import {href} from './urlEngine';
@@ -14,7 +15,7 @@ export default function CropHistoryWorkspace(){
  const x=(date:string)=>36+((Date.parse(date)-start)/Math.max(end-start,86400000))*304;
  const y=(price:number)=>12+(high-price)/span*120;
  return <section className="surface-card workspace-form"><h1>Crop price intelligence</h1><p>Compare actual imported physical-market reports for one crop, market, variety, grade and quotation unit. No synthetic backfill, predictions or interpolation over missing reports.</p>
- {error&&<p role="alert">{error}</p>}{!ready?<p role="status">Checking account…</p>:!user?<p><a href={href('account')}>Sign in</a> to read available reports.</p>:<>
+ {error&&<p role="alert">{customerMessage(error)}</p>}{!ready?<p role="status">Checking account…</p>:!user?<p><a href={href('account')}>Sign in</a> to read available reports.</p>:<>
  <form className="workspace-form" onSubmit={(e:FormEvent)=>{e.preventDefault();void task(()=>search());}}>
  <label>Imported market partition<input required maxLength={110} value={partition} onChange={e=>{setPartition(e.target.value);setSeries(null);setHistory(null);setSelected(null);}}/></label><p>Use pune or an existing authorized agmarknet market partition.</p>
  <label>Crop or market search<input maxLength={100} value={q} onChange={e=>setQ(e.target.value)}/></label><button disabled={busy} className="btn btn-primary">Find price series</button></form>

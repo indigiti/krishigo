@@ -1,3 +1,4 @@
+import {customerMessage} from '../infrastructure/customerMessages';
 import {useCallback,useEffect,useState,type FormEvent} from 'react';
 import {ArrowRight,CheckCircle2,ClipboardList,Leaf,LockKeyhole,RefreshCw,ShieldCheck,Search,Users} from 'lucide-react';
 import {jsonStagingClient,domainFields,type DemoDomain,type DemoIdentity,type DemoRecord} from '../infrastructure/jsonStagingClient';
@@ -97,7 +98,7 @@ export default function ConnectedDomainPanel({domain}:{domain:DemoDomain}){
    <h1>{cfg.title}</h1><p>{cfg.subtitle}</p>
   </div></div>
   <p className="page-disclaimer">Only fictional JSON test records. The PHP API requires private, protected same-origin hosting. No live trade, notifications, third-party data or crop diagnosis.</p>
-  {error&&<div role="alert" className="module-warning">{error}</div>}
+  {error&&<div role="alert" className="module-warning">{customerMessage(error)}</div>}
   {status&&<div role="status" className="workspace-notice"><CheckCircle2 size={17}/>{status}</div>}
   {!ready?<p role="status">Checking staging credentials…</p>:
   !identity?<form className="surface-card workspace-form" onSubmit={signIn}>

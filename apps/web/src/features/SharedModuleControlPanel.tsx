@@ -1,3 +1,4 @@
+import {customerMessage} from '../infrastructure/customerMessages';
 import {useCallback,useEffect,useState} from 'react';
 import {Activity,CheckCircle2,LockKeyhole,RefreshCw,RotateCcw,ShieldAlert,ShieldCheck} from 'lucide-react';
 import {modulePreferences} from '../infrastructure/modulePreferences';
@@ -85,7 +86,7 @@ export default function SharedModuleControlPanel(){
  return <section className="module-console" aria-label="Shared JSON module dashboard">
   <div className="page-heading"><div><div className="eyebrow">STAGING OPERATIONS · JSON CONTROL PLANE <span className="demo-pill">AUTHENTICATED</span></div><h1>Shared module controls.</h1><p>Manage 25 module switches on the protected PHP JSON server. No SQL or database required.</p></div></div>
   <p className="page-disclaimer">Only use this console on a protected HTTPS staging host with a same-origin PHP API. Browser-local demo settings never grant access to shared controls. This is not production identity management.</p>
-  {error&&<div className="module-warning" role="alert">{error}</div>}
+  {error&&<div className="module-warning" role="alert">{identity?.role==='admin'?error:customerMessage(error)}</div>}
   {notice&&<div className="workspace-notice" role="status">{notice}</div>}
   {!ready?<div className="surface-card module-diagnostics" role="status">Checking staging API access…</div>:
    !identity?<form className="surface-card workspace-form" onSubmit={signIn}>

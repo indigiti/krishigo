@@ -1,3 +1,4 @@
+import {customerMessage} from '../infrastructure/customerMessages';
 import {useEffect,useState,type FormEvent} from 'react';
 import {jsonStagingClient as api,type TradeOffer,type DemoIdentity} from '../infrastructure/jsonStagingClient';
 import {href} from './urlEngine';
@@ -15,7 +16,7 @@ export default function TradeWorkspace(){
  function create(e:FormEvent){e.preventDefault();void task(async()=>{await api.tradeCreate('offers',{crop:offer.crop,district:offer.district,grade:offer.grade,quantity_kg:Number(offer.quantity),price_paise_kg:Math.round(Number(offer.price)*100)},offerKey);setOffer({crop:'',district:'',grade:'',quantity:'',price:''});setOfferKey(crypto.randomUUID());setScope('mine');await load('mine');});}
  function send(e:FormEvent){e.preventDefault();if(!selected)return;void task(async()=>{await api.tradeCreate('enquiries',{offer_guid:selected.guid,quantity_kg:Number(qty),message},enquiryKey);setSelected(null);setMessage('');setQty('');setEnquiryKey(crypto.randomUUID());await refresh();});}
  return <section className="surface-card workspace-form"><h1>Produce offers and enquiries</h1><p>Offers require moderator approval. Enquiries are nonbinding, not verified orders or payments. No sample listings are imported.</p>
- {error&&<p role="alert">{error}</p>}{!ready?<p role="status">Checking account…</p>:!user?<p><a href={href('account')}>Sign in</a> to access offers.</p>:<>
+ {error&&<p role="alert">{customerMessage(error)}</p>}{!ready?<p role="status">Checking account…</p>:!user?<p><a href={href('account')}>Sign in</a> to access offers.</p>:<>
  {['farmer','fpo'].includes(user.role)&&<form className="workspace-form" onSubmit={create}><h2>Submit produce offer</h2>
  <label>Crop<input required maxLength={80} value={offer.crop} onChange={e=>setOffer({...offer,crop:e.target.value})}/></label><label>District<input required maxLength={80} value={offer.district} onChange={e=>setOffer({...offer,district:e.target.value})}/></label><label>Grade<input required maxLength={50} value={offer.grade} onChange={e=>setOffer({...offer,grade:e.target.value})}/></label>
  <label>Quantity (kg)<input required type="number" min="1" max="10000000" value={offer.quantity} onChange={e=>setOffer({...offer,quantity:e.target.value})}/></label><label>Price (INR/kg)<input required type="number" min=".01" max="1000000" step=".01" value={offer.price} onChange={e=>setOffer({...offer,price:e.target.value})}/></label><button className="btn btn-primary" disabled={busy}>Submit for review</button></form>}
