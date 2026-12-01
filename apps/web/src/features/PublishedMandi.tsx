@@ -23,7 +23,7 @@ export default function PublishedMandi({national=false}:{national?:boolean}){
   async function load(first=false){
    if(first)setBusy(true);
    try{const report=await(national?readNationalPublished(market,controller.signal):readPunePublished(controller.signal));if(controller.signal.aborted)return;setData(old=>report.count||!old?.count?report:old);setError(!report.count?'Source has not published a report yet.':'');
-    if(report.refreshDue&&attempts++<8)timer=setTimeout(()=>void load(),20000);
+    if((report.refreshDue||report.items.some(row=>row.report_date<todayIST()))&&attempts++<8)timer=setTimeout(()=>void load(),20000);
    }catch(e){if(!controller.signal.aborted){setError(e instanceof Error&&e.message==='market_runtime_unavailable'?'Market collection service is unavailable. Existing prices, if any, remain visible.':'The source did not return a valid market report. Existing prices, if any, remain visible.');if(attempts++<5)timer=setTimeout(()=>void load(),20000);}}
    finally{if(!controller.signal.aborted)setBusy(false);}
   }
