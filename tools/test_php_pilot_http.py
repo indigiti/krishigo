@@ -40,6 +40,7 @@ class PilotHTTP(unittest.TestCase):
    KRISHIGO_MANDI_ENABLED='disabled',
    KRISHIGO_CONNECTED_RELEASE='enabled',
    KRISHIGO_JSON_REGISTRATION='enabled',
+   KRISHIGO_JSON_TRADE='enabled',
    KRISHIGO_STAGE_ACCOUNTS_FILE=str(cls.accounts),
    KRISHIGO_STAGE_USERNAME='pilot-admin',
    KRISHIGO_STAGE_PASSWORD_HASH=PWD_HASH,
@@ -145,4 +146,21 @@ class PilotHTTP(unittest.TestCase):
   code,_=self.request('GET','/account/profile');self.assertEqual(code,401)
   admin=self.sign_in('pilot-admin')
   code,_=self.request('POST','/admin/accounts',{'username':'new-farmer','active':False},admin);self.assertEqual(code,200)
+ def test_trade_submission_review_and_enquiry(self):
+  token=self.sign_in('pilot-farmer')
+  code,new=self.request('POST','/trade/offers',{'crop':'Test Onion','district':'Pune','grade':'A','quantity_kg':100,'price_paise_kg':2500},token,'trade-test-key-offer-01')
+  self.assertEqual(code,201);offer=new['item']['guid']
+  code,market=self.request('GET','/trade/offers');self.assertEqual(code,200);self.assertEqual(market['total'],0)
+  admin=self.sign_in('pilot-admin')
+  code,_=self.request('POST','/trade/offers/'+offer+'/decision',{'decision':'publish','revision':1},admin,'trade-test-key-review-01');self.assertEqual(code,200)
+  buyer=self.sign_in('pilot-buyer')
+  code,market=self.request('GET','/trade/offers');self.assertEqual(code,200);self.assertEqual(market['total'],1);self.assertNotIn('owner',market['items'][0])
+  code,new=self.request('POST','/trade/enquiries',{'offer_guid':offer,'quantity_kg':20,'message':'Test enquiry'},buyer,'trade-test-key-enquiry-01')
+  self.assertEqual(code,201);enquiry=new['item']['guid'];self.assertFalse(new['binding_order'])
+  admin=self.sign_in('pilot-admin')
+  code,rows=self.request('GET','/trade/enquiries');self.assertEqual(code,200);self.assertEqual(rows['total'],0)
+  token=self.sign_in('pilot-farmer')
+  code,rows=self.request('GET','/trade/enquiries');self.assertEqual(code,200);self.assertEqual(rows['total'],1)
+  code,reply=self.request('POST','/trade/enquiries/'+enquiry+'/decision',{'decision':'respond','revision':1,'response':'Test reply'},token,'trade-test-key-response-01')
+  self.assertEqual(code,200);self.assertEqual(reply['item']['status'],'responded')
 if __name__=='__main__':unittest.main()

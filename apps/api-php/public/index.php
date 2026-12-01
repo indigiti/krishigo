@@ -40,6 +40,12 @@ if ($path === '/api/v1/mandi/daily' && kg_env('KRISHIGO_API_MODE') !== 'producti
     \KrishiGo\Json\LiveMandi::dispatch($method, $_GET);
 }
 
+// User-entered offers and nonbinding enquiries, separate from demo data.
+if (str_starts_with($path,'/api/v1/trade/')) {
+    require_once dirname(__DIR__).'/src/Json/TradeApi.php';
+    \KrishiGo\Json\TradeApi::dispatch($method,$path);
+}
+
 // Owner-only search, notifications and farm activity records.
 if (str_starts_with($path,'/api/v1/account/activity/') || in_array($path,['/api/v1/account/search','/api/v1/account/notifications'],true)) {
     require_once dirname(__DIR__).'/src/Json/PersonalWorkspace.php';
