@@ -32,7 +32,8 @@ class PilotHTTP(unittest.TestCase):
    {'username':'pilot-admin','password_hash':PWD_HASH,'role':'admin','active':True},
    {'username':'pilot-farmer','password_hash':PWD_HASH,'role':'farmer','active':True},
    {'username':'pilot-buyer','password_hash':PWD_HASH,'role':'buyer','active':True},
-   {'username':'pilot-editor','password_hash':PWD_HASH,'role':'editor','active':True}]}
+   {'username':'pilot-editor','password_hash':PWD_HASH,'role':'editor','active':True},
+   {'username':'pilot-fpo','password_hash':PWD_HASH,'role':'fpo','active':True}]}
   cls.accounts.write_text(json.dumps(cls.roster));cls.accounts.chmod(0o600)
   sock=socket.socket();sock.bind(('127.0.0.1',0));cls.port=sock.getsockname()[1];sock.close()
   cls.base='http://127.0.0.1:'+str(cls.port)
@@ -218,4 +219,35 @@ class PilotHTTP(unittest.TestCase):
   farmer=self.sign_in('pilot-farmer')
   code,rows=self.request('GET','/service-board/10/requests');self.assertEqual(code,200);self.assertEqual(rows['total'],1);self.assertNotIn('recipient',rows['items'][0]['fields'])
   code,row=self.request('POST','/service-board/10/requests/'+rid+'/decision',{'decision':'respond','revision':1,'response':'Test quote reply'},farmer);self.assertEqual(code,200);self.assertEqual(row['item']['status'],'responded')
+ def test_fpo_membership_lifecycle(self):
+  token=self.sign_in('pilot-fpo')
+  code,new=self.request('POST','/fpo',{'title':'CI cooperative','district':'Pune','description':'Test only'},token,'fpo-test-create-0001');self.assertEqual(code,201)
+  guid=new['item']['guid'];path='/fpo/'+guid+'/action'
+  farmer=self.sign_in('pilot-farmer')
+  code,rows=self.request('GET','/fpo');self.assertEqual(code,200);self.assertEqual(rows['total'],0)
+  code,_=self.request('POST',path,{'action':'approve','revision':1,'reason':'Unauthorized'},farmer,'fpo-test-invalid-0001');self.assertEqual(code,403)
+  admin=self.sign_in('pilot-admin')
+  code,_=self.request('POST',path,{'action':'approve','revision':1,'reason':'Test approval'},admin,'fpo-test-approve-0001');self.assertEqual(code,200)
+  farmer=self.sign_in('pilot-farmer')
+  code,joined=self.request('POST',path,{'action':'join','revision':2},farmer,'fpo-test-join-0001');self.assertEqual(code,200);self.assertEqual(joined['item']['my_membership'],'pending');self.assertNotIn('members',joined['item'])
+  owner=self.sign_in('pilot-fpo')
+  code,accepted=self.request('POST',path,{'action':'accept_member','revision':3,'member':'pilot-farmer'},owner,'fpo-test-accept-0001');self.assertEqual(code,200);self.assertEqual(accepted['item']['member_count'],2)
+  farmer=self.sign_in('pilot-farmer')
+  code,rows=self.request('GET','/fpo?scope=mine');self.assertEqual(code,200);self.assertEqual(rows['items'][0]['my_membership'],'member')
+  code,left=self.request('POST',path,{'action':'leave','revision':4},farmer,'fpo-test-leave-0001');self.assertEqual(code,200);self.assertEqual(left['item']['my_membership'],'left')
+ def test_recognition_consent_and_withdrawal(self):
+  token=self.sign_in('pilot-buyer')
+  code,new=self.request('POST','/recognition',{'title':'CI nomination','district':'Pune','description':'Test only','nominee':'pilot-farmer'},token,'recognition-test-create-01');self.assertEqual(code,201)
+  guid=new['item']['guid'];path='/recognition/'+guid+'/action'
+  admin=self.sign_in('pilot-admin')
+  code,_=self.request('POST',path,{'action':'approve','revision':1,'reason':'Test approval'},admin,'recognition-test-no-consent');self.assertEqual(code,403)
+  farmer=self.sign_in('pilot-farmer')
+  code,consent=self.request('POST',path,{'action':'consent','revision':1},farmer,'recognition-test-consent');self.assertEqual(code,200);self.assertEqual(consent['item']['status'],'pending_review')
+  admin=self.sign_in('pilot-admin')
+  code,_=self.request('POST',path,{'action':'approve','revision':2,'reason':'Test approval'},admin,'recognition-test-approve');self.assertEqual(code,200)
+  buyer=self.sign_in('pilot-buyer')
+  code,rows=self.request('GET','/recognition');self.assertEqual(code,200);self.assertEqual(rows['total'],1);self.assertNotIn('nominee',rows['items'][0])
+  farmer=self.sign_in('pilot-farmer')
+  code,_=self.request('POST',path,{'action':'withdraw','revision':3},farmer,'recognition-test-withdraw');self.assertEqual(code,200)
+  code,rows=self.request('GET','/recognition');self.assertEqual(code,200);self.assertEqual(rows['total'],0)
 if __name__=='__main__':unittest.main()

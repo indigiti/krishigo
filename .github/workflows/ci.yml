@@ -167,7 +167,7 @@ jobs:
       - name: Exercise offline JSON backup and checksum restore
         run: python3 tools/test_json_runtime_backup.py -v
       - name: Lint JSON account API
-        run: php -l apps/api-php/src/Json/AccountApi.php && php -l apps/api-php/src/Json/PersonalWorkspace.php && php -l apps/api-php/src/Json/TradeApi.php && php -l apps/api-php/src/Json/EditorialContent.php && php -l apps/api-php/src/Json/MediaApi.php && php -l apps/api-php/src/Json/WeatherApi.php && php -l apps/api-php/src/Json/ServiceBoard.php && php apps/api-php/tests/weather_normalize_test.php
+        run: php -l apps/api-php/src/Json/AccountApi.php && php -l apps/api-php/src/Json/PersonalWorkspace.php && php -l apps/api-php/src/Json/TradeApi.php && php -l apps/api-php/src/Json/EditorialContent.php && php -l apps/api-php/src/Json/MediaApi.php && php -l apps/api-php/src/Json/WeatherApi.php && php -l apps/api-php/src/Json/ServiceBoard.php && php -l apps/api-php/src/Json/CivicWorkflows.php && php apps/api-php/tests/weather_normalize_test.php
       - name: Exercise PHP HTTP contracts
         run: python3 apps/api-php/tests/integration.py -v && python3 apps/api-php/tests/test_mode_boundary.py -v && python3 apps/api-php/tests/json_modules_integration.py -v && python3 apps/api-php/tests/json_workflows_integration.py -v && python3 apps/api-php/tests/json_store_concurrency.py -v && python3 apps/api-php/tests/inputs_integration.py -v
       - name: Test stable record GUID migration and owner isolation

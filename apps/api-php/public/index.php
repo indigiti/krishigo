@@ -40,6 +40,12 @@ if ($path === '/api/v1/mandi/daily' && kg_env('KRISHIGO_API_MODE') !== 'producti
     \KrishiGo\Json\LiveMandi::dispatch($method, $_GET);
 }
 
+// Persistent FPO membership and consent-based recognition.
+if (preg_match('~^/api/v1/(fpo|recognition)(/|$)~D',$path)) {
+    require_once dirname(__DIR__).'/src/Json/CivicWorkflows.php';
+    \KrishiGo\Json\CivicWorkflows::dispatch($method,$path);
+}
+
 // Moderated service, job and other nonbinding user listings.
 if (str_starts_with($path,'/api/v1/service-board/')) {
     require_once dirname(__DIR__).'/src/Json/ServiceBoard.php';
