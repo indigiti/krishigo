@@ -1,3 +1,4 @@
+import {customerMessage} from '../infrastructure/customerMessages';
 import {useEffect,useState,type FormEvent} from 'react';
 import {jsonStagingClient as api,type AccountProfile,type DemoIdentity} from '../infrastructure/jsonStagingClient';
 
@@ -22,8 +23,8 @@ export default function AccountWorkspace({admin=false,onPreview,onIdentityChange
   else{const identity=await api.login(form.username,form.password);setForm({...form,password:''});await load(identity);onIdentityChange?.();}
  });}
  function save(e:FormEvent){e.preventDefault();if(!profile)return;void task(async()=>{setProfile((await api.saveProfile({display_name:profile.display_name,district:profile.district,language:profile.language})).profile);setNotice('Profile saved.');});}
- return <section className="surface-card workspace-form kg-account-card"><h1>{admin?'User management':'My account'}</h1><p>Protected JSON accounts. Registration requires administrator approval; contact and identity verification are not enabled.</p>
- {error&&<p className="kg-form-alert" role="alert">{error==='protected_staging_api_inactive'?'Account service is not activated on this server. You can preview the interface without signing in.':error.replaceAll('_',' ')}</p>}{notice&&<p role="status">{notice}</p>}
+ return <section className="surface-card workspace-form kg-account-card"><h1>{admin?'User management':'My account'}</h1><p>Sign in to manage your farm and account. New accounts require approval.</p>
+ {error&&<p className="kg-form-alert" role="alert">{customerMessage(error)}</p>}{notice&&<p role="status">{notice}</p>}
  {!ready?<p role="status">Checking account…</p>:!user?<form className="workspace-form" onSubmit={submit}>
  <h2>{register?'Create account':'Sign in'}</h2><fieldset disabled={!available||busy} className="kg-auth-fields">
  <label>Username<input required maxLength={79} autoComplete="username" value={form.username} onChange={e=>setForm({...form,username:e.target.value})}/></label>
