@@ -7,8 +7,11 @@ require_once __DIR__.'/MarketSync.php';
 final class MarketData {
     public static function dispatch(string $method,string $path): never {
         if(\kg_env('KRISHIGO_MARKET_IMPORT')!=='enabled')\kg_json(404,['error'=>'market_import_disabled']);
-        if(!\kg_stage_auth_enabled()||\kg_env('KRISHIGO_JSON_WORKFLOWS')!=='enabled')\kg_json(503,['error'=>'protected_runtime_required']);
-        if(!\kg_connected_release()||\kg_env('KRISHIGO_PUBLIC_LICENSED_MARKETS')!=='enabled'||$method!=='GET'||$path!=='/api/v1/staging/market-data/rates')\kg_require_roles(['farmer','buyer','fpo','editor','admin']);
+        $publicRead=\kg_connected_release()&&\kg_env('KRISHIGO_PUBLIC_LICENSED_MARKETS')==='enabled'&&$method==='GET'&&$path==='/api/v1/staging/market-data/rates';
+        if(!$publicRead){
+            if(!\kg_stage_auth_enabled()||\kg_env('KRISHIGO_JSON_WORKFLOWS')!=='enabled')\kg_json(503,['error'=>'protected_runtime_required']);
+            \kg_require_roles(['farmer','buyer','fpo','editor','admin']);
+        }
         if($method!=='GET')\kg_json(405,['error'=>'method_not_allowed']);
         $key=$_GET['partition']??'pune';$limit=$_GET['limit']??'50';$offset=$_GET['offset']??'0';
         if(!is_string($key)||!preg_match('/^(pune|sugar-wholesale|sugar-tenders|agmarknet-[a-z0-9-]{1,100})$/D',$key)
@@ -18,7 +21,7 @@ final class MarketData {
             $dir=realpath(\kg_env('KRISHIGO_MARKET_DATA_DIR'));
             $public=realpath((string)($_SERVER['DOCUMENT_ROOT']??''));
             $configured=realpath(\kg_env('KRISHIGO_PUBLIC_ROOT'));
-            if($dir===false||$public===false||$configured===false||!is_dir($dir))throw new \RuntimeException();
+            if($dir===false||$public===false||$configured===false||!is_dir($dir)||($publicRead&&(fileperms($dir)&0077)!==0))throw new \RuntimeException();
             foreach([$public,$configured] as $web)if($dir===$web||str_starts_with($dir,$web.DIRECTORY_SEPARATOR)||str_starts_with($web,$dir.DIRECTORY_SEPARATOR))throw new \RuntimeException();
             if($path==='/api/v1/staging/market-data/status'){
                 \kg_require_roles(['admin','editor']);

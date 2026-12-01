@@ -212,3 +212,26 @@ test('connected agricultural inputs uses the centralized login instead of pilot 
  await expect(panel.getByLabel('Password')).toHaveCount(0);
  await expect(panel.getByRole('link',{name:'Sign in',exact:true})).toHaveAttribute('href','/krishigo/account/?returnTo=agricultural-inputs');
 });
+
+
+test('weather card works without an account and location selection sends only a city identifier',async({page})=>{
+ test.skip(process.env.KG_TEST_CONNECTED_RELEASE!=='1','Connected release only');
+ await page.context().grantPermissions(['geolocation']);
+ await page.context().setGeolocation({latitude:19.997,longitude:73.79});
+ const requested:string[]=[];
+ await page.route('**/api/v1/**',r=>{
+  const u=new URL(r.request().url());
+  if(u.pathname.endsWith('/public-weather/forecast')){
+   requested.push(u.search);
+   const id=u.searchParams.get('location');
+   return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({location:id==='nashik'?'Nashik':'Pune',location_id:id,source:'MET Norway',source_url:'https://api.met.no/',license_url:'https://creativecommons.org/licenses/by/4.0/',retrieved_at:'2026-12-01T00:00:00Z',stale:false,days:[{date:'2026-12-01',temperature_2m_max:27,temperature_2m_min:17}],current:{temperature:24,humidity:58,wind_kmh:7,valid_at:'2026-12-01T00:00:00Z',symbol:'cloudy'},official_alerts_connected:false})});
+  }
+  return r.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'protected_staging_api_inactive'})});
+ });
+ await page.goto('/krishigo/');
+ const card=page.getByRole('region',{name:'Weather outlook'});
+ await expect(card).toContainText('24°C');
+ await card.getByRole('button',{name:'Use my location'}).click();
+ await expect(card).toContainText('cloudy · Nashik');
+ expect(requested.every(q=>/^\?location=(pune|nashik)$/.test(q))).toBeTruthy();
+});
