@@ -1,7 +1,9 @@
 /** Read-only native KrishiGo market snapshots. No browser access to provider credentials. */
 const ROOT='/krishigo/api/v1/public-markets';
+// Fixed same-origin public sibling only; never forward account credentials or accept a caller URL.
+const RECOVERY_ROOT='/krushiworld/api/v1';
 export type PublishedRate={commodity:string;market:string;market_id:string;price:number;min:number;max:number;unit:string;price_type:'average'|'modal';report_date:string;stale:boolean;source:string;variety:string;grade:string};
-export type PublishedReport={status:'published_snapshot'|'awaiting_import';count:number;items:PublishedRate[];refreshDue:boolean};
+export type PublishedReport={status:'published_snapshot'|'awaiting_import';count:number;items:PublishedRate[];refreshDue:boolean;delivery?:'krushiworld'};
 export type PublishedMarket={id:string;name:string;state:string;district:string;records:number};
 type Obj=Record<string,unknown>;
 const object=(x:unknown):Obj=>{if(!x||typeof x!=='object'||Array.isArray(x))throw Error('Invalid published market response');return x as Obj;};
@@ -17,9 +19,9 @@ function number(x:unknown):number{
 function todayIST(){const p=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());return ['year','month','day'].map(k=>p.find(x=>x.type===k)?.value).join('-');}
 function reportDate(value:unknown){const d=str(value);if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||!Number.isFinite(Date.parse(d))||new Date(d).toISOString().slice(0,10)!==d||d>todayIST())throw Error('Invalid published date');return d;}
 function marketId(x:unknown){const id=str(x);if(!/^[a-z0-9-]{1,110}$/.test(id))throw Error('Invalid market identifier');return id;}
-async function read(path:string,signal?:AbortSignal){
- const timeout=AbortSignal.timeout(15000);
- const res=await fetch(ROOT+path,{method:'GET',credentials:'same-origin',redirect:'error',cache:'no-store',signal:signal?AbortSignal.any([signal,timeout]):timeout,headers:{Accept:'application/json'}});
+async function read(path:string,signal?:AbortSignal,recovery=false){
+ const timeout=AbortSignal.timeout(recovery?8000:15000);
+ const res=await fetch((recovery?RECOVERY_ROOT:ROOT)+path,{method:'GET',credentials:'omit',redirect:'error',cache:'no-store',signal:signal?AbortSignal.any([signal,timeout]):timeout,headers:{Accept:'application/json'}});
  if(!res.headers.get('content-type')?.toLowerCase().includes('application/json'))throw Error('market_api_invalid_response');
  if(!res.ok)throw Error(res.status===503?'market_runtime_unavailable':'market_api_unavailable');
  const reader=res.body?.getReader();if(!reader)throw Error('Missing published report');
@@ -46,13 +48,33 @@ export function normalizePublished(body:unknown,selected?:string):PublishedRepor
  });
  return {status:items.length?'published_snapshot':'awaiting_import',count:items.length,items,refreshDue:root.fallback_due===true||items.length===0};
 }
-export async function readPunePublished(signal?:AbortSignal){return normalizePublished(await read('/latest',signal));}
+// Prefer the independent native collector. A compatible public sibling may serve
+// validated observations during an outage or empty import, but never overrides
+// nonempty native data or turns an unavailable report into invented rates.
+async function withRecovery<T>(path:string,parse:(body:unknown)=>T,has:(v:T)=>boolean,signal?:AbortSignal,markRecovery?:(v:T)=>T):Promise<T>{
+ let local:T|undefined,failed:unknown;
+ try{local=parse(await read(path,signal));if(has(local))return local;}catch(e){failed=e;}
+ if(signal?.aborted)throw signal.reason;
+ try{
+  const alternate=parse(await read(path,signal,true));
+  if(has(alternate))return markRecovery?markRecovery(alternate):alternate;
+ }catch(e){if(signal?.aborted)throw signal.reason;}
+ if(local!==undefined)return local;
+ throw failed??Error('market_runtime_unavailable');
+}
+export async function readPunePublished(signal?:AbortSignal){
+ return withRecovery('/latest',normalizePublished,report=>report.count>0,signal,report=>({...report,delivery:'krushiworld',refreshDue:true}));
+}
 export async function readNationalPublished(id:string,signal?:AbortSignal){
  if(!/^agmarknet-[a-z0-9-]{1,100}$/.test(id))throw Error('Invalid national market');
- return normalizePublished(await read('/mandis/'+id+'/rates?limit=2000',signal),id);
+ return withRecovery('/mandis/'+id+'/rates?limit=2000',body=>normalizePublished(body,id),report=>report.count>0,signal);
+}
+export function normalizeDirectory(body:unknown):PublishedMarket[]{
+ const root=object(body);if(root.ok!==true)throw Error('Source directory unavailable');
+ const data=object(root.data);
+ if(!Array.isArray(data.markets)||data.markets.length>25000||data.count!==data.markets.length)throw Error('Invalid market directory');
+ return data.markets.map(v=>object(v)).filter(v=>typeof v.market_id==='string'&&/^agmarknet-[a-z0-9-]{1,100}$/.test(v.market_id)).map(v=>({id:marketId(v.market_id),name:str(v.name_en||v.name),state:str(v.state,false),district:str(v.district,false),records:number(v.records??0)}));
 }
 export async function readNationalDirectory(signal?:AbortSignal):Promise<PublishedMarket[]>{
- const data=object((await read('/markets',signal)).data);
- if(!Array.isArray(data.markets)||data.markets.length>25000||data.count!==data.markets.length)throw Error('Invalid market directory');
- return data.markets.map(v=>object(v)).filter(v=>typeof v.market_id==='string'&&v.market_id.startsWith('agmarknet-')).map(v=>({id:marketId(v.market_id),name:str(v.name_en||v.name),state:str(v.state,false),district:str(v.district,false),records:number(v.records??0)}));
+ return withRecovery('/markets',normalizeDirectory,rows=>rows.length>0,signal);
 }
