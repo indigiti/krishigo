@@ -45,11 +45,11 @@ final class FarmWorkspace {
     $r=$store->create($domain,$owner,$fields+['revision'=>1],$key);
     \kg_json($r['created']?201:200,['item'=>$r['item'],'staging_only'=>true]);
    }
-   if($method==='PATCH'&&preg_match('~^/api/v1/staging/farm-fields/([1-9][0-9]{0,8})$~D',$path,$m)){
+   if($method==='PATCH'&&preg_match('~^/api/v1/staging/farm-fields/('.RecordGuid::ROUTE.')$~D',$path,$m)){
     $rev=$body['revision']??null;$status=$body['status']??'active';
     if(!is_int($rev)||$rev<1||!in_array($status,['active','archived'],true))\kg_json(422,['error'=>'invalid_revision_or_status']);
     $fields['status']=$status;
-    \kg_json(200,['item'=>$store->updateOwned($domain,(int)$m[1],$owner,$rev,$fields),'staging_only'=>true]);
+    \kg_json(200,['item'=>$store->updateOwned($domain,RecordGuid::route($m[1]),$owner,$rev,$fields),'staging_only'=>true]);
    }
    \kg_json(404,['error'=>'not_found']);
   }catch(RuntimeException $e){

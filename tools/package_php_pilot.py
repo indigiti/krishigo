@@ -17,7 +17,7 @@ BACKEND = (
     'public/index.php', 'src/Core.php',
     'src/Modules/Registry.php',
     'src/Json/Api.php', 'src/Json/Doctor.php',
-    'src/Json/Services.php', 'src/Json/Store.php', 'src/Json/WorkflowRepository.php', 'src/Json/FarmWorkspace.php',
+    'src/Json/Services.php', 'src/Json/Store.php', 'src/Json/WorkflowRepository.php', 'src/Json/RecordGuid.php', 'src/Json/FarmWorkspace.php',
     'src/Json/Queue.php', 'src/Json/ModuleDrafts.php', 'src/Json/LiveMandi.php',
     'src/Json/InputContracts.php', 'src/Json/Inputs.php',
     'src/Json/MarketData.php', 'bin/market_import.py',

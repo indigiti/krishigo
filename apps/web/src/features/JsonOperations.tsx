@@ -9,7 +9,7 @@ const domains=Object.keys(domainFields) as DemoDomain[];
 const readable=(e:unknown)=>e instanceof Error?e.message:'staging_request_failed';
 const show=(r:DemoRecord)=>Object.entries(r.fields).map(([key,value])=>key+': '+String(value)).join(' · ');
 /** Explicitly opt-in protected PHP staging UI: no real transactions or external publishing. */
-export default function JsonOperations(){
+export default function JsonOperations({initialTab='records',initialPartition='pune',initialExchange='mcx'}:{initialTab?:'records'|'editorial'|'operations'|'market'|'commodities';initialPartition?:string;initialExchange?:string}={}){
  const [user,setUser]=useState<DemoIdentity>(null),[csrfReady,setCsrfReady]=useState(false);
  const [username,setUsername]=useState(''),[password,setPassword]=useState('');
  const [domain,setDomain]=useState<DemoDomain>('marketplace'),[mine,setMine]=useState(false);
@@ -18,7 +18,7 @@ export default function JsonOperations(){
  const [jobs,setJobs]=useState<QueueJob[]>([]);
  const [doctor,setDoctor]=useState<{ok:boolean;status:string;checks:Array<{id:string;severity:string;message:string}>;summary:{diagnostic_domains:number;restored_snapshots:number;queue_dead:number;available_private_storage_mb:number|null}}|null>(null);
  const [fields,setFields]=useState<Record<string,string>>({});
- const [tab,setTab]=useState<'records'|'editorial'|'operations'|'market'|'commodities'>('records');
+ const [tab,setTab]=useState<'records'|'editorial'|'operations'|'market'|'commodities'>(initialTab);
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
  const [initial,setInitial]=useState(false);
  const fetchRecords=useCallback(async(d:DemoDomain,m:boolean)=>{
@@ -72,8 +72,8 @@ export default function JsonOperations(){
   <>
    <div className="module-controls"><strong><ShieldCheck size={16}/> {user.name} · {user.role} · DEMO</strong><button className="btn btn-soft" onClick={logout} disabled={busy}>Sign out</button></div>
    <div className="category-pills workspace-pills"><button className={tab==='records'?'active':''} onClick={()=>openTab('records')}>Module drafts</button><button className={tab==='editorial'?'active':''} onClick={()=>openTab('editorial')}>Editorial desk</button><button className={tab==='operations'?'active':''} onClick={()=>openTab('operations')}>Operations health</button><button className={tab==='market'?'active':''} onClick={()=>openTab('market')}>Market imports</button><button className={tab==='commodities'?'active':''} onClick={()=>openTab('commodities')}>Commodity markets</button></div>
-   {tab==='commodities'&&<CommodityMarkets/>}
-   {tab==='market'&&<MarketImports staff={user.role==='admin'||user.role==='editor'}/>}
+   {tab==='commodities'&&<CommodityMarkets initialExchange={initialExchange}/>}
+   {tab==='market'&&<MarketImports initialPartition={initialPartition} staff={user.role==='admin'||user.role==='editor'}/>}
    {(tab==='records'||tab==='editorial')&&<div className="module-controls">
     <label>Module <select aria-label="JSON workflow module" value={domain} onChange={e=>{setDomain(e.target.value as DemoDomain);setFields({});setRecords([]);setPending([]);}}>
     {domains.map(d=><option key={d} value={d}>{d[0].toUpperCase()+d.slice(1)}</option>)}</select></label>
@@ -95,8 +95,8 @@ export default function JsonOperations(){
    {tab==='editorial'&&<section className="module-diagnostics surface-card"><h3><BookOpen size={18}/> Pending {domain} review</h3>
     {domain==='plant'?<p>Private Plant Care observations cannot enter the public review queue.</p>:pending.length===0?<p>No pending demonstration drafts, or your staging role cannot access this queue.</p>:
     pending.map(r=><article key={r.id} className="module-setting"><div><h3>{domain} #{r.id}</h3><p>{show(r)}</p></div>
-     <div className="module-controls"><button className="btn btn-soft" disabled={busy} onClick={()=>task(async()=>{await jsonStagingClient.decide(domain,r.id,'approve');await fetchAdmin(domain);},'Approved for the demo feed only.')}>Approve demo</button>
-      <button className="btn btn-soft" disabled={busy} onClick={()=>task(async()=>{await jsonStagingClient.decide(domain,r.id,'reject');await fetchAdmin(domain);},'Rejected for this demo.')}>Reject demo</button></div>
+     <div className="module-controls"><button className="btn btn-soft" disabled={busy} onClick={()=>task(async()=>{await jsonStagingClient.decide(domain,r.guid??r.id,'approve');await fetchAdmin(domain);},'Approved for the demo feed only.')}>Approve demo</button>
+      <button className="btn btn-soft" disabled={busy} onClick={()=>task(async()=>{await jsonStagingClient.decide(domain,r.guid??r.id,'reject');await fetchAdmin(domain);},'Rejected for this demo.')}>Reject demo</button></div>
     </article>)}</section>}
    {tab==='operations'&&<><div className="module-controls">
      <button className="btn btn-soft" onClick={()=>task(fetchOps,'Diagnostics refreshed.')} disabled={busy}><RefreshCcw size={15}/> Refresh</button>

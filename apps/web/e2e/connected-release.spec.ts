@@ -12,8 +12,21 @@ test('connected shell offers 25 routes, localized navigation and no sample dashb
  await expect(page.locator('.kg-connected-grid button')).toContainText('बाजारभाव');
  await page.getByLabel('Find a module').fill('');
  await page.getByRole('button',{name:'Manage fields'}).click();
- await expect(page).toHaveURL(/#farm$/);
+ await expect(page).toHaveURL(/\/krishigo\/farm\/$/);
  await expect(page.getByRole('heading',{name:'My farm fields'})).toBeVisible();
  await page.reload();
  await expect(page.getByRole('heading',{name:'My farm fields'})).toBeVisible();
+});
+
+test('direct canonical links and legacy hashes resolve independently of API',async({page})=>{
+ test.skip(process.env.KG_TEST_CONNECTED_RELEASE!=='1','Connected release only');
+ await page.route('**/api/v1/**',r=>r.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'provider_unavailable'})}));
+ await page.goto('/krishigo/sugar/tenders/');
+ await expect(page.getByRole('navigation',{name:'Sugar markets'})).toBeVisible();
+ await page.reload();
+ await expect(page.getByRole('navigation',{name:'Sugar markets'})).toBeVisible();
+ await page.goto('/krishigo/#operations');
+ await expect(page).toHaveURL(/\/krishigo\/admin\/imports\/$/);
+ await page.goto('/krishigo/unknown-route/');
+ await expect(page.getByRole('heading',{name:'Page not found'})).toBeVisible();
 });

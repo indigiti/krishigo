@@ -158,6 +158,8 @@ jobs:
         run: python3 tools/test_json_runtime_backup.py -v
       - name: Exercise PHP HTTP contracts
         run: python3 apps/api-php/tests/integration.py -v && python3 apps/api-php/tests/test_mode_boundary.py -v && python3 apps/api-php/tests/json_modules_integration.py -v && python3 apps/api-php/tests/json_workflows_integration.py -v && python3 apps/api-php/tests/json_store_concurrency.py -v && python3 apps/api-php/tests/inputs_integration.py -v
+      - name: Test stable record GUID migration and owner isolation
+        run: php -l apps/api-php/src/Json/RecordGuid.php && php apps/api-php/tests/record_guid_test.php
       - name: Test isolated market import engine
         run: php -l apps/api-php/src/Json/MarketData.php && python3 apps/api-php/tests/market_import_test.py -v
       - name: Test exchange EOD import engine
