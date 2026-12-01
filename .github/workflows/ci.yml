@@ -119,17 +119,29 @@ jobs:
         with:
           name: krishigo-staging-dist
           path: apps/web/dist
-      - name: Install Chromium and system dependencies
+      - name: Download pinned Playwright Chromium
         timeout-minutes: 15
+        env:
+          PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT: '120000'
         run: |
           for attempt in 1 2 3; do
-            if timeout --kill-after=10s 240s npx playwright install --with-deps chromium; then
-              exit 0
-            fi
-            echo "::warning::Chromium installation attempt ${attempt} failed"
+            if npx playwright install chromium; then exit 0; fi
+            echo "::warning::Chromium download attempt ${attempt} failed"
             if [ "$attempt" -lt 3 ]; then sleep $((attempt * 10)); fi
           done
           exit 1
+      - name: Verify Chromium launch and install missing system dependencies only if needed
+        timeout-minutes: 20
+        run: |
+          probe() {
+            node --input-type=module -e "import { chromium } from '@playwright/test'; const browser = await chromium.launch({ timeout: 30000 }); await browser.close();"
+          }
+          if probe; then exit 0; fi
+          echo "::warning::Chromium launch failed; installing system dependencies once"
+          # Do not wrap apt in a short process timeout: orphaned privileged apt
+          # processes can keep dpkg locked and make every subsequent retry fail.
+          npx playwright install-deps chromium
+          probe
       - name: Test desktop and mobile interactions
         run: npm run test:e2e
       - name: Build opt-in shared JSON mode and verify module activation in Chromium
