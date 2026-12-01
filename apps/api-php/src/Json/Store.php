@@ -14,7 +14,7 @@ require_once __DIR__.'/RecordGuid.php';
 final class Store implements WorkflowRepository {
     private const DOMAINS = ['marketplace','buyers','community','plant','services','editorial'];
     // Isolated module-11 repositories. Existing workflow health and domain routes stay unchanged.
-    private const INPUT_DOMAINS = ['input-products','input-sources','input-soil','input-applications','input-plans','input-suppliers','input-offers','input-enquiries','input-ocr','input-regulatory','input-recalls','input-expert','input-watches','farm-fields','farm-activity','source-news','source-knowledge','source-schemes','source-learning','source-finance'];
+    private const INPUT_DOMAINS = ['input-products','input-sources','input-soil','input-applications','input-plans','input-suppliers','input-offers','input-enquiries','input-ocr','input-regulatory','input-recalls','input-expert','input-watches','farm-fields','farm-activity','source-news','source-knowledge','source-schemes','source-learning','source-finance','source-community'];
     private string $directory;
 
     public function __construct(string $directory) {
@@ -265,6 +265,16 @@ final class Store implements WorkflowRepository {
         if($page<1||$page>500||$limit<1||$limit>50)throw new RuntimeException('FIELD_INVALID');
         return $this->synchronized($domain,function(array $state)use($page,$limit){
             $items=array_values(array_filter($state['doc']['records'],fn($r)=>$r['status']==='reviewed-demo'));
+            return ['items'=>array_map(self::visible(...),array_slice(array_reverse($items),($page-1)*$limit,$limit)),
+                    'page'=>$page,'limit'=>$limit,'total'=>count($items)];
+        });
+    }
+
+    /** Only explicitly public-intent, reviewed records; never promotes old protected submissions. */
+    public function publicReviewedPage(string $domain,int $page,int $limit): array {
+        if($page<1||$page>500||$limit<1||$limit>50)throw new RuntimeException('FIELD_INVALID');
+        return $this->synchronized($domain,function(array $state)use($page,$limit){
+            $items=array_values(array_filter($state['doc']['records'],fn($r)=>$r['status']==='reviewed-demo'&&($r['fields']['public_browse']??null)==='yes'));
             return ['items'=>array_map(self::visible(...),array_slice(array_reverse($items),($page-1)*$limit,$limit)),
                     'page'=>$page,'limit'=>$limit,'total'=>count($items)];
         });

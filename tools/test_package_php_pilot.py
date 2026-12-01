@@ -17,7 +17,10 @@ class PilotPackage(unittest.TestCase):
    self.assertIn('KRISHIGO_PRIVATE_APP_ROOT',(folder/'public/api/v1/index.php').read_text())
    self.assertIn('KRISHIGO_JSON_WORKFLOWS',(folder/'public/api/v1/index.php').read_text())
    self.assertIn('^api/v1(/|$)',(folder/'public/.htaccess').read_text())
-   self.assertEqual(len([f for f in (folder/'private').rglob('*') if f.is_file()]),len(BACKEND))
+   private=folder/'private/api-service'
+   self.assertEqual({f.relative_to(private).as_posix() for f in (folder/'private').rglob('*') if f.is_file()},set(BACKEND))
+   from package_staging import ROOT
+   self.assertEqual((private/'fixtures/official-sources.json').read_bytes(),(ROOT/'apps/web/src/config/official-sources.json').read_bytes())
    self.assertFalse((folder/'private/api-service/database').exists())
    self.assertFalse((folder/'private/api-service/src/Production').exists())
    self.assertTrue((folder/'private/api-service/src/Json/LiveMandi.php').is_file())

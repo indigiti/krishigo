@@ -19,6 +19,7 @@ export type BoardRecord={guid:string;status:string;fields:Record<string,string|n
 export type WeatherDay={date:string;temperature_2m_max:number|null;temperature_2m_min:number|null;precipitation_sum:number|null;precipitation_probability_max:number|null;wind_speed_10m_max:number|null};
 export type PrivateMedia={guid:string;name:string;mime:string;bytes:number;sha256:string;created_at:string};
 export type ContentRecord={guid:string;status:string;created_at:string;fields:{title:string;summary:string;source_url:string;source_date:string;provider?:string;category?:string;authorization_reference?:string}};
+export type CommunityPost={guid:string;status:string;created_at:string;fields:{topic:string;body:string;category:string}};
 export type ContentKind='news'|'knowledge'|'schemes'|'learning'|'finance';
 export type TradeOffer={guid:string;status:string;crop:string;district:string;grade:string;quantity_kg:number;price_paise_kg:number;revision:number;is_owner?:boolean;created_at:string};
 export type TradeEnquiry={guid:string;offer_guid:string;quantity_kg:number;message:string;response?:string;status:string;revision:number;direction:'sent'|'received';crop:string;created_at:string};
@@ -74,6 +75,10 @@ export class JsonStagingClient {
  }
  mediaDownload(id:string){return url('/account/media/'+encodeURIComponent(id));}
  async mediaDelete(id:string){return this.call('DELETE','/account/media/'+encodeURIComponent(id),{});}
+ async resources(module:number,q=''){return this.call<{items:Array<{guid:string;title:string;summary:string;url:string;source_date:string;source:string;imported_at:string}>;total:number;status:string}>('GET','/resources?'+new URLSearchParams({module:String(module),q}));}
+ async communityList(scope='published',page=1){return this.call<{items:CommunityPost[];total?:number;page?:number;limit?:number}>('GET','/community-discussions?'+new URLSearchParams({scope,page:String(page)}));}
+ async communityCreate(body:Record<string,unknown>,key:string){return this.call('POST','/community-discussions',body,key);}
+ async communityReview(guid:string,decision:string,reason:string){return this.call('POST','/community-discussions/'+guid+'/review',{decision,reason});}
  async contentList(kind:ContentKind,scope:string,page=1){return this.call<{items:ContentRecord[];total?:number;page?:number;limit?:number}>('GET','/content-library/'+kind+'?'+new URLSearchParams({scope,page:String(page)}));}
  async contentCreate(kind:ContentKind,body:Record<string,unknown>,key:string){return this.call('POST','/content-library/'+kind,body,key);}
  async contentReview(kind:ContentKind,id:string,decision:string,reason:string){return this.call('POST','/content-library/'+kind+'/'+id+'/review',{decision,reason});}

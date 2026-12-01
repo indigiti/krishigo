@@ -14,7 +14,7 @@ from package_staging import ROOT
 
 SRC = ROOT / 'apps' / 'api-php'
 BACKEND = (
-    'public/index.php', 'src/Core.php', 'src/Json/AccountApi.php', 'src/Json/RuntimeHealth.php', 'bin/runtime_check.py', 'src/Json/PersonalWorkspace.php', 'src/Json/TradeApi.php', 'src/Json/EditorialContent.php', 'src/Json/MediaApi.php', 'src/Json/WeatherApi.php', 'src/Json/ServiceBoard.php', 'src/Json/CivicWorkflows.php', 'src/Json/CropHistory.php', 'src/Json/KnowledgeAssistant.php',
+    'public/index.php', 'src/Core.php', 'src/Json/AccountApi.php', 'src/Json/RuntimeHealth.php', 'bin/runtime_check.py', 'src/Json/PersonalWorkspace.php', 'src/Json/TradeApi.php', 'src/Json/EditorialContent.php', 'src/Json/Community.php', 'src/Json/ResourceCatalog.php', 'bin/resource_import.py', 'src/Json/MediaApi.php', 'src/Json/WeatherApi.php', 'src/Json/ServiceBoard.php', 'src/Json/CivicWorkflows.php', 'src/Json/CropHistory.php', 'src/Json/KnowledgeAssistant.php',
     'src/Modules/Registry.php',
     'src/Json/Api.php', 'src/Json/Doctor.php',
     'src/Json/Services.php', 'src/Json/Store.php', 'src/Json/WorkflowRepository.php', 'src/Json/RecordGuid.php', 'src/Json/FarmWorkspace.php',
@@ -22,7 +22,7 @@ BACKEND = (
     'src/Json/InputContracts.php', 'src/Json/Inputs.php',
     'src/Json/MarketData.php', 'src/Json/PublicMarket.php', 'src/Json/MarketSync.php', 'src/Json/MarketFallback.php', 'src/Json/PunePhpFallback.php', 'bin/market_launch.py', 'bin/market_import.py', 'bin/market_sync.py', 'bin/native_market/__init__.py', 'bin/native_market/pune.py', 'bin/native_market/national.py', 'bin/native_market/config.json', 'bin/native_market/commodity_map.json',
     'src/Json/CommodityData.php', 'bin/commodity_import.py', 'bin/provision_runtime.py', 'fixtures/commodity-exchanges.json',
-    'fixtures/catalog.json', 'fixtures/module-registry.json',
+    'fixtures/catalog.json', 'fixtures/module-registry.json', 'fixtures/official-sources.json',
     'fixtures/module-workflow-contracts.json', 'src/Json/Contracts.php',
 )
 
@@ -169,7 +169,7 @@ def package(destination: Path, connected: bool = False) -> dict:
     private = destination / 'private' / 'api-service'
     payload = tuple(p for p in BACKEND if not connected or p != 'fixtures/catalog.json')
     for relative in payload:
-        source = SRC / relative
+        source = ROOT / 'apps/web/src/config/official-sources.json' if relative == 'fixtures/official-sources.json' else SRC / relative
         if not source.is_file() or source.is_symlink():
             raise ValueError('Missing or unsafe private source: ' + relative)
         target = private / relative

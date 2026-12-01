@@ -53,9 +53,10 @@ final class CivicWorkflows {
  }
  public static function dispatch(string $method,string $path):never{
   if(\kg_env('KRISHIGO_API_MODE')!=='staging'||\kg_env('KRISHIGO_JSON_WORKFLOWS')!=='enabled'||!\kg_connected_release())self::fail(404,'not_found');
-  $u=\kg_require_roles(['farmer','buyer','fpo','editor','admin']);$actor=$u['name'];$staff=in_array($u['role'],['admin','editor'],true);
   if(!preg_match('~^/api/v1/(fpo|recognition)(?:/('.RecordGuid::UUID.')/action)?$~D',$path,$m))self::fail(404,'not_found');
   $kind=$m[1];$id=$m[2]??null;$module=$kind==='fpo'?14:25;
+  $browse=$method==='GET'&&$id===null&&($_GET['scope']??'published')==='published';
+  $u=$browse?\kg_identity():\kg_require_roles(['farmer','buyer','fpo','editor','admin']);$guest=$u===null;$actor=$u['name']??'';$staff=in_array($u['role']??'',['admin','editor'],true);
   if(!in_array($method,['GET','POST'],true))self::fail(405,'method_not_allowed');
   try{
    $dir=realpath(\kg_env('KRISHIGO_JSON_STORE_DIR'));$web=realpath((string)($_SERVER['DOCUMENT_ROOT']??''));
@@ -88,10 +89,11 @@ final class CivicWorkflows {
      if($scope==='review'&&!$staff)self::fail(403,'permission_denied');
      $rows=[];
      foreach(array_reverse($doc['items']) as $r){
+      if($guest&&($r['public_browse']??false)!==true)continue;
       $mine=$r['owner']===$actor||($r['nominee']??null)===$actor||isset($r['members'][$actor]);
       if(($scope==='published'&&$r['status']!=='published')||($scope==='mine'&&!$mine)||($scope==='review'&&$r['status']!=='pending_review'))continue;
       if($q!==''&&stripos($r['title'].' '.$r['district'],$q)===false)continue;
-      $rows[]=self::visible($r,$actor,$staff);
+      $row=self::visible($r,$actor,$staff);$rows[]=$guest?array_intersect_key($row,array_flip(['guid','status','title','district','description','revision','created_at','is_owner','member_count'])):$row;
      }
      \kg_json(200,['items'=>array_slice($rows,((int)$page-1)*25,25),'total'=>count($rows),'page'=>(int)$page,'limit'=>25,'verified_identity'=>false]);
     }
@@ -108,7 +110,7 @@ final class CivicWorkflows {
      if($kind==='recognition'&&$staff)self::fail(403,'permission_denied');
      $id=RecordGuid::create();
      $r=['guid'=>$id,'owner'=>$actor,'status'=>'pending_review','title'=>self::text($body,'title',120),'district'=>self::text($body,'district',80),'description'=>self::text($body,'description',700),'revision'=>1,'created_at'=>gmdate('c')];
-     if($kind==='fpo'){$r['members']=[$actor=>['status'=>'member','updated_at'=>gmdate('c')]];}
+     if($kind==='fpo'){$r['public_browse']=($body['public_consent']??null)===true;$r['members']=[$actor=>['status'=>'member','updated_at'=>gmdate('c')]];}
      else{
       $nominee=self::text($body,'nominee',79);$a=\kg_stage_account($nominee);
       if(!$a||!$a['active']||!in_array($a['role'],['farmer','fpo'],true))self::fail(422,'nominee_unavailable');
@@ -124,7 +126,7 @@ final class CivicWorkflows {
       $r['review_note']=self::text($body,'reason',300);$r['status']=$action==='approve'?'published':'rejected';
      }elseif($kind==='recognition'&&in_array($action,['consent','decline'],true)){
       if(!$nominee||$r['status']!=='awaiting_consent')self::fail(403,'consent_not_allowed');
-      $r['status']=$action==='consent'?'pending_review':'declined';
+      $r['status']=$action==='consent'?'pending_review':'declined';$r['public_browse']=$action==='consent'&&($body['public_consent']??null)===true;
      }elseif($action==='withdraw'){
       if((!$owner&&!$nominee)||!in_array($r['status'],['awaiting_consent','pending_review','published'],true))self::fail(403,'withdraw_not_allowed');
       $r['status']='withdrawn';

@@ -5,7 +5,7 @@ final class CommodityData {
  public static function dispatch(string $method,string $path):never {
   if(\kg_env('KRISHIGO_MARKET_IMPORT')!=='enabled')\kg_json(404,['error'=>'market_import_disabled']);
   if(!\kg_stage_auth_enabled()||\kg_env('KRISHIGO_JSON_WORKFLOWS')!=='enabled')\kg_json(503,['error'=>'protected_runtime_required']);
-  \kg_require_roles(['farmer','buyer','fpo','editor','admin']);
+  if(!\kg_connected_release()||\kg_env('KRISHIGO_PUBLIC_LICENSED_MARKETS')!=='enabled'||$method!=='GET')\kg_require_roles(['farmer','buyer','fpo','editor','admin']);
   if($method!=='GET')\kg_json(405,['error'=>'method_not_allowed']);
   try{
    $registry=self::read(dirname(__DIR__,2).'/fixtures/commodity-exchanges.json');
@@ -33,7 +33,7 @@ final class CommodityData {
    $day=new \DateTimeImmutable($doc['trade_date'],new \DateTimeZone('Asia/Kolkata'));
    $today=new \DateTimeImmutable('today',new \DateTimeZone('Asia/Kolkata'));
    if($day>$today||$day->format('Y-m-d')!==$doc['trade_date'])throw new \RuntimeException();
-   \kg_json(200,['status'=>'published_eod','count'=>count($rows),'items'=>array_slice($rows,(int)$offset,50),'trade_date'=>$doc['trade_date'],'report_age_days'=>(int)$day->diff($today)->days,'source_url'=>$doc['provenance']['source_url']??null,'live_quote'=>false]);
+   \kg_json(200,['status'=>'published_eod','count'=>count($rows),'items'=>array_map(static fn($row)=>array_intersect_key($row,array_flip(['commodity','symbol','contract_id','expiry','currency','quote_unit','open','high','low','close','settlement','volume','open_interest'])),array_slice($rows,(int)$offset,50)),'trade_date'=>$doc['trade_date'],'report_age_days'=>(int)$day->diff($today)->days,'source_url'=>$doc['provenance']['source_url']??null,'live_quote'=>false]);
   }catch(\Throwable $e){\kg_json(503,['error'=>'commodity_data_unavailable']);}
  }
  private static function read(string $path):array {

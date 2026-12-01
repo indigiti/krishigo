@@ -32,7 +32,7 @@ final class CropHistory {
  }
  public static function dispatch(string $method,string $path):never{
   if(\kg_env('KRISHIGO_API_MODE')!=='staging'||\kg_env('KRISHIGO_JSON_WORKFLOWS')!=='enabled'||\kg_env('KRISHIGO_MARKET_IMPORT')!=='enabled')self::fail(503,'market_import_not_enabled');
-  $user=\kg_require_roles(['farmer','buyer','fpo','editor','admin']);
+  $user=\kg_connected_release()?\kg_identity():\kg_require_roles(['farmer','buyer','fpo','editor','admin']);
   if($method!=='GET')self::fail(405,'method_not_allowed');
   $partition=$_GET['partition']??'pune';
   if(!is_string($partition)||!preg_match('/^(pune|agmarknet-[a-z0-9-]{1,100})$/D',$partition))self::fail(422,'invalid_partition');
@@ -43,7 +43,7 @@ final class CropHistory {
    $reg=new \KrishiGo\Modules\Registry(dirname(__DIR__,2).'/fixtures/module-registry.json',\kg_env('KRISHIGO_JSON_STORE_DIR'));
    $snap=$reg->snapshot();if(!$snap['configured'])self::fail(503,'module_store_required');
    $enabled=array_column($snap['modules'],'enabled','id');if(!($enabled[1]??false)||!($enabled[20]??false))self::fail(404,'module_disabled');
-   AccountApi::rate('crop-history',$user['name'],60,900);
+   AccountApi::rate('crop-history',$user['name']??'public-history',60,900);
    $file=$dir.'/'.$partition.'.json';
    if(!is_file($file))\kg_json(200,['status'=>'awaiting_import','items'=>[],'total'=>0,'scan_limited'=>false]);
    $current=self::read($file,$partition);

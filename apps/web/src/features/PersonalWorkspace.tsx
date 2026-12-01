@@ -1,7 +1,7 @@
 import {customerMessage} from '../infrastructure/customerMessages';
 import {useEffect,useState,type FormEvent} from 'react';
 import {jsonStagingClient as api,type DemoRecord,type DemoIdentity} from '../infrastructure/jsonStagingClient';
-import {href} from './urlEngine';
+import {href,loginHref} from './urlEngine';
 type Mode='personal-search'|'notifications'|'farm-activity';
 export default function PersonalWorkspace({mode}:{mode:Mode}){
  const [identity,setIdentity]=useState<DemoIdentity>(null),[ready,setReady]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
@@ -21,7 +21,7 @@ export default function PersonalWorkspace({mode}:{mode:Mode}){
  await api.saveFarmActivity({field_guid:form.field_guid,date:form.date,kind:form.kind,note:form.note,cost_paise:Math.round(cost*100)},key);
  setForm({...form,note:'',cost:'0'});setKey(crypto.randomUUID());await refresh();});}
  return <section className="surface-card workspace-form"><h1>{mode==='personal-search'?'Search my records':mode==='notifications'?'Review updates':'Farm activity journal'}</h1>
- {error&&<p role="alert">{customerMessage(error)}</p>}{!ready?<p role="status">Loading account…</p>:!identity?<p><a href={href('account')}>Sign in</a> to access your private records.</p>:<>
+ {error&&<p role="alert">{customerMessage(error)}</p>}{!ready?<p role="status">Loading account…</p>:!identity?<p><a href={loginHref()}>Sign in</a> to access your private records.</p>:<>
  {mode==='personal-search'&&<><form onSubmit={e=>{e.preventDefault();void task(async()=>setResults(await api.personalSearch(query)));}}><label>Search private records<input required minLength={2} maxLength={100} value={query} onChange={e=>setQuery(e.target.value)}/></label><button disabled={busy} className="btn btn-primary">Search</button></form>
  {results&&<><p>{results.items.length} matching records{results.truncated?' · result limit reached':''}</p>{results.items.map(r=><article className="connected-record" key={r.guid}><strong>{r.domain}</strong><p>{Object.values(r.fields).join(' · ')}</p><small>{r.status} · {r.created_at}</small></article>)}</>}</>}
  {mode==='notifications'&&<><p>Recent persisted review outcomes. No external delivery or unread tracking.</p><button className="btn btn-soft" disabled={busy} onClick={()=>void task(async()=>setUpdates(await api.personalNotifications()))}>Refresh updates</button>{updates&&(!updates.items.length?<p>No review updates.</p>:updates.items.map(r=><article className="connected-record" key={r.guid}><strong>{r.domain}</strong><p>{r.status} · {r.created_at}</p></article>))}</>}

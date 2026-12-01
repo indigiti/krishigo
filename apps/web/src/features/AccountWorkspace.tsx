@@ -1,3 +1,4 @@
+import {completeLogin,returnRoute,href} from './urlEngine';
 import {customerMessage} from '../infrastructure/customerMessages';
 import {useEffect,useState,type FormEvent} from 'react';
 import {jsonStagingClient as api,type AccountProfile,type DemoIdentity} from '../infrastructure/jsonStagingClient';
@@ -17,14 +18,14 @@ export default function AccountWorkspace({admin=false,onPreview,onIdentityChange
   setProfile((await api.profile()).profile);
  }
  async function task(fn:()=>Promise<void>){setBusy(true);setError('');setNotice('');try{await fn();}catch(e){setError(e instanceof Error?e.message:'Account service unavailable');}finally{setBusy(false);}}
- useEffect(()=>{void task(async()=>{try{await api.initialize();const r=await api.identity();setAvailable(true);await load(r.identity);}finally{setReady(true);}});},[admin]);
+ useEffect(()=>{void task(async()=>{try{await api.initialize();const r=await api.identity();setAvailable(true);if(r.identity&&!admin&&completeLogin())return;await load(r.identity);}finally{setReady(true);}});},[admin]);
  function submit(e:FormEvent){e.preventDefault();void task(async()=>{
   if(register){const r=await api.register(form);setNotice(r.status==='pending_admin_approval'?'Registration saved. An administrator must approve access. Identity is not verified.':r.status);setRegister(false);setForm({...form,password:''});}
-  else{const identity=await api.login(form.username,form.password);setForm({...form,password:''});await load(identity);onIdentityChange?.();}
+  else{const identity=await api.login(form.username,form.password);setForm({...form,password:''});if(identity&&!admin&&completeLogin())return;await load(identity);onIdentityChange?.();}
  });}
  function save(e:FormEvent){e.preventDefault();if(!profile)return;void task(async()=>{setProfile((await api.saveProfile({display_name:profile.display_name,district:profile.district,language:profile.language})).profile);setNotice('Profile saved.');});}
- return <section className="surface-card workspace-form kg-account-card"><h1>{admin?'User management':'My account'}</h1><p>Sign in to manage your farm and account. New accounts require approval.</p>
- {error&&<p className="kg-form-alert" role="alert">{customerMessage(error)}</p>}{notice&&<p role="status">{notice}</p>}{ready&&!available&&<button type="button" className="btn btn-soft" disabled={busy} onClick={()=>void task(async()=>{setAvailable(false);await api.initialize();const r=await api.identity();setAvailable(true);await load(r.identity);})}>Try again</button>}
+ return <section className="surface-card workspace-form kg-account-card"><h1>{admin?'User management':'My account'}</h1><p>Sign in to manage your farm and account. New accounts require approval.</p>{!admin&&returnRoute(new URLSearchParams(window.location.search).get('returnTo'))&&<p role="note">After sign-in, you will return to the page you were visiting. <a href={href(returnRoute(new URLSearchParams(window.location.search).get('returnTo'))!)}>Return without signing in</a></p>}
+ {error&&<p className="kg-form-alert" role="alert">{customerMessage(error)}</p>}{notice&&<p role="status">{notice}</p>}{ready&&!available&&<button type="button" className="btn btn-soft" disabled={busy} onClick={()=>void task(async()=>{setAvailable(false);await api.initialize();const r=await api.identity();setAvailable(true);if(r.identity&&!admin&&completeLogin())return;await load(r.identity);})}>Try again</button>}
  {!ready?<p role="status">Checking account…</p>:!user?<form className="workspace-form" onSubmit={submit}>
  <h2>{register?'Create account':'Sign in'}</h2><fieldset disabled={!available||busy} className="kg-auth-fields">
  <label>Username<input required maxLength={79} autoComplete="username" value={form.username} onChange={e=>setForm({...form,username:e.target.value})}/></label>

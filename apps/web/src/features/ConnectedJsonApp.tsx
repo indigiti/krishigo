@@ -7,7 +7,8 @@ import registry from '../config/module-registry.json';
 import type { DemoDomain } from '../infrastructure/jsonStagingClient';
 import './connectedJsonApp.css';
 import {moduleName,navCopy,type NavigationLanguage} from './connectedNavigation';
-import {href,currentRoute,navigate,canonicalize} from './urlEngine';
+import SourceDirectory from './SourceDirectory';
+import {href,currentRoute,navigate,canonicalize,loginHref} from './urlEngine';
 import RouteBoundary from './RouteBoundary';
 
 const Assistant = lazy(() => import('./KnowledgeAssistant'));
@@ -23,6 +24,7 @@ const Personal = lazy(() => import('./PersonalWorkspace'));
 const Account = lazy(() => import('./AccountWorkspace'));
 const Farm = lazy(() => import('./FarmWorkspace'));
 const Domain = lazy(() => import('./ConnectedDomainPanel'));
+const Community = lazy(() => import('./CommunityWorkspace'));
 const Mandi = lazy(() => import('./LiveMandiExplorer'));
 const Inputs = lazy(() => import('./ConnectedAgriInputs'));
 const Operations = lazy(() => import('./JsonOperations'));
@@ -121,11 +123,12 @@ export default function ConnectedJsonApp(){
     {route==='mandi-india'&&<><PublishedMandi national/>{identity?.role==='admin'&&<details className="surface-card kg-provider-details"><summary>Direct AGMARKNET API filters (requires configured government API)</summary><Mandi/></details>}</>}
     {['commodities','commodity-mcx','commodity-ncdex','commodity-global'].includes(route)&&<CommodityReports key={route} initialExchange={route==='commodity-ncdex'?'ncdex':route==='commodity-global'?'cbot':'mcx'}/>}
     {['sugar','sugar-wholesale','sugar-tenders'].includes(route)&&<><nav className="kg-source-tabs" aria-label="Sugar markets"><a aria-current={route!=='sugar-tenders'?'page':undefined} href={href('sugar-wholesale')}>Wholesale prices</a><a aria-current={route==='sugar-tenders'?'page':undefined} href={href('sugar-tenders')}>Tender reports</a></nav><MarketReports key={route} initialPartition={route==='sugar-tenders'?'sugar-tenders':'sugar-wholesale'} staff={identity?.role==='admin'}/></>}
-    {route==='operations'&&(identity?.role==='admin'?<Operations/>:<section className="surface-card kg-service-empty"><h1>Administration</h1><p>Administrator access is required.</p><a className="btn btn-primary" href={href('account')}>Sign in</a></section>)}
+    {route==='operations'&&(identity?.role==='admin'?<Operations/>:<section className="surface-card kg-service-empty"><h1>Administration</h1><p>Administrator access is required.</p><a className="btn btn-primary" href={loginHref()}>Sign in</a></section>)}
     {route==='admin-centre'&&<AdminCentre/>}
-    {route==='admin'&&(identity?.role==='admin'?<Controls/>:<section className="surface-card kg-service-empty"><h1>Administration</h1><p>Administrator access is required.</p><a className="btn btn-primary" href={href('account')}>Sign in</a></section>)}
+    {route==='admin'&&(identity?.role==='admin'?<Controls/>:<section className="surface-card kg-service-empty"><h1>Administration</h1><p>Administrator access is required.</p><a className="btn btn-primary" href={loginHref()}>Sign in</a></section>)}
     {mod&&<section key={mod.key}>{identity?.role==='admin'&&<p className="kg-connected-depth">{depth(mod.id)}</p>}
-      {mod.id===1?<PublishedMandi/>:mod.id===2||mod.id===3?<Trade/>:mod.id===6?<Weather/>:mod.id===18?<Assistant/>:mod.id===20?<History/>:mod.id===14||mod.id===25?<Civic kind={mod.id===14?'fpo':'recognition'}/>:boards.includes(mod.id)?<Board id={mod.id}/>:mod.id in contentKinds?<Content kind={contentKinds[mod.id as keyof typeof contentKinds]}/>:mod.id===11?<Inputs/>:domain?<Domain domain={domain}/>:<section role="alert"><h1>{mod.name}</h1><p>This route is unavailable. No fallback data is presented.</p></section>}
+      {mod.id===4?<Community/>:mod.id===1?<PublishedMandi/>:mod.id===2||mod.id===3?<Trade/>:mod.id===6?<Weather/>:mod.id===18?<Assistant/>:mod.id===20?<History/>:mod.id===14||mod.id===25?<Civic kind={mod.id===14?'fpo':'recognition'}/>:boards.includes(mod.id)?<Board id={mod.id}/>:mod.id in contentKinds?<Content kind={contentKinds[mod.id as keyof typeof contentKinds]}/>:mod.id===11?<Inputs/>:domain?<Domain domain={domain}/>:<section role="alert"><h1>{mod.name}</h1><p>This route is unavailable. No fallback data is presented.</p></section>}
+    {mod.id!==8&&<SourceDirectory key={mod.id} moduleId={mod.id}/>}
     </section>}
     </Suspense></RouteBoundary>
    </main>

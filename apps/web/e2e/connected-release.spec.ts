@@ -164,3 +164,51 @@ test('official scheme portals stay usable without the account runtime',async({pa
  await expect(page.getByRole('link',{name:'Sign in',exact:true})).toHaveCount(0);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
 });
+
+
+test('central login returns to community, and public browsing does not require credentials',async({page})=>{
+ test.skip(process.env.KG_TEST_CONNECTED_RELEASE!=='1','Connected release only');
+ let signedIn=false;
+ await page.route('**/api/v1/**',r=>{
+  const p=new URL(r.request().url()).pathname;
+  const response=(body:unknown,status=200)=>r.fulfill({status,contentType:'application/json',body:JSON.stringify(body)});
+  if(p.endsWith('/auth/csrf'))return response({csrf_token:'ci-token'});
+  if(p.endsWith('/auth/me'))return response({identity:signedIn?{name:'ci-farmer',role:'farmer',demo:false}:null});
+  if(p.endsWith('/auth/login')){signedIn=true;return response({identity:{name:'ci-farmer',role:'farmer',demo:false},csrf_token:'ci-token'});}
+  if(p.endsWith('/community-discussions'))return response({items:[],total:0,page:1,limit:30});
+  return response({error:'provider_unavailable'},503);
+ });
+ await page.goto('/krishigo/farmer-community/');
+ await expect(page.getByRole('heading',{name:'Farmer Community',exact:true})).toBeVisible();
+ await expect(page.getByText('No reviewed discussions have been published yet.',{exact:false})).toBeVisible();
+ await expect(page.getByLabel('Password')).toHaveCount(0);
+ await page.getByRole('link',{name:'Start discussion'}).click();
+ await expect(page).toHaveURL(/\/krishigo\/account\/\?returnTo=farmer-community/);
+ await page.getByLabel('Username').fill('ci-farmer');
+ await page.getByLabel('Password').fill('CI-password');
+ await page.getByRole('button',{name:'Sign in',exact:true}).click();
+ await expect(page).toHaveURL(/\/krishigo\/farmer-community\/$/);
+ await page.getByRole('button',{name:'Start discussion'}).click();
+ await expect(page.getByRole('heading',{name:'Start a discussion'})).toBeVisible();
+});
+test('return route cannot redirect outside KrishiGo',async({page})=>{
+ test.skip(process.env.KG_TEST_CONNECTED_RELEASE!=='1','Connected release only');
+ await page.route('**/api/v1/**',r=>{
+  const p=new URL(r.request().url()).pathname;
+  return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify(p.endsWith('/auth/csrf')?{csrf_token:'ci-token'}:p.endsWith('/auth/me')?{identity:{name:'ci-farmer',role:'farmer',demo:false}}:{collections:[],profile:null})});
+ });
+ await page.goto('/krishigo/account/?returnTo=https%3A%2F%2Fexample.com');
+ await expect(page.getByRole('heading',{name:'My account',exact:true})).toBeVisible();
+ await expect(page).toHaveURL(/\/krishigo\/account\/\?returnTo=/);
+});
+
+
+test('connected agricultural inputs uses the centralized login instead of pilot credentials',async({page})=>{
+ test.skip(process.env.KG_TEST_CONNECTED_RELEASE!=='1','Connected release only');
+ await page.route('**/api/v1/**',r=>r.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'protected_staging_api_inactive'})}));
+ await page.goto('/krishigo/agricultural-inputs/');
+ const panel=page.locator('.agri-connected');
+ await expect(panel.getByRole('heading',{name:'Agricultural inputs',exact:true})).toBeVisible();
+ await expect(panel.getByLabel('Password')).toHaveCount(0);
+ await expect(panel.getByRole('link',{name:'Sign in',exact:true})).toHaveAttribute('href','/krishigo/account/?returnTo=agricultural-inputs');
+});
