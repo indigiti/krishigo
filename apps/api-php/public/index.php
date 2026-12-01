@@ -77,6 +77,11 @@ if (str_starts_with($path,'/api/v1/community-discussions')) {
     \KrishiGo\Json\Community::dispatch($method,$path);
 }
 
+if ($path==='/api/v1/resources') {
+    require_once dirname(__DIR__).'/src/Json/ResourceCatalog.php';
+    \KrishiGo\Json\ResourceCatalog::dispatch($method,$path);
+}
+
 // Reviewed knowledge retrieval and optional source-grounded model responses.
 if (str_starts_with($path,'/api/v1/knowledge-assistant/')) {
     require_once dirname(__DIR__).'/src/Json/KnowledgeAssistant.php';

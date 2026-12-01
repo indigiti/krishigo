@@ -75,6 +75,7 @@ export class JsonStagingClient {
  }
  mediaDownload(id:string){return url('/account/media/'+encodeURIComponent(id));}
  async mediaDelete(id:string){return this.call('DELETE','/account/media/'+encodeURIComponent(id),{});}
+ async resources(module:number,q=''){return this.call<{items:Array<{guid:string;title:string;summary:string;url:string;source_date:string;source:string;imported_at:string}>;total:number;status:string}>('GET','/resources?'+new URLSearchParams({module:String(module),q}));}
  async communityList(scope='published',page=1){return this.call<{items:CommunityPost[];total?:number;page?:number;limit?:number}>('GET','/community-discussions?'+new URLSearchParams({scope,page:String(page)}));}
  async communityCreate(body:Record<string,unknown>,key:string){return this.call('POST','/community-discussions',body,key);}
  async communityReview(guid:string,decision:string,reason:string){return this.call('POST','/community-discussions/'+guid+'/review',{decision,reason});}

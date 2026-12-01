@@ -14,7 +14,7 @@ from package_staging import ROOT
 
 SRC = ROOT / 'apps' / 'api-php'
 BACKEND = (
-    'public/index.php', 'src/Core.php', 'src/Json/AccountApi.php', 'src/Json/RuntimeHealth.php', 'bin/runtime_check.py', 'src/Json/PersonalWorkspace.php', 'src/Json/TradeApi.php', 'src/Json/EditorialContent.php', 'src/Json/Community.php', 'src/Json/MediaApi.php', 'src/Json/WeatherApi.php', 'src/Json/ServiceBoard.php', 'src/Json/CivicWorkflows.php', 'src/Json/CropHistory.php', 'src/Json/KnowledgeAssistant.php',
+    'public/index.php', 'src/Core.php', 'src/Json/AccountApi.php', 'src/Json/RuntimeHealth.php', 'bin/runtime_check.py', 'src/Json/PersonalWorkspace.php', 'src/Json/TradeApi.php', 'src/Json/EditorialContent.php', 'src/Json/Community.php', 'src/Json/ResourceCatalog.php', 'bin/resource_import.py', 'src/Json/MediaApi.php', 'src/Json/WeatherApi.php', 'src/Json/ServiceBoard.php', 'src/Json/CivicWorkflows.php', 'src/Json/CropHistory.php', 'src/Json/KnowledgeAssistant.php',
     'src/Modules/Registry.php',
     'src/Json/Api.php', 'src/Json/Doctor.php',
     'src/Json/Services.php', 'src/Json/Store.php', 'src/Json/WorkflowRepository.php', 'src/Json/RecordGuid.php', 'src/Json/FarmWorkspace.php',
@@ -175,6 +175,7 @@ def package(destination: Path, connected: bool = False) -> dict:
         target = private / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target)
+    shutil.copyfile(ROOT / 'apps/web/src/config/official-sources.json', private / 'fixtures/official-sources.json')
     api = public / 'api' / 'v1'
     api.mkdir(parents=True, exist_ok=True)
     entry = FRONT.replace('declare(strict_types=1);', "declare(strict_types=1);\ndefine('KG_CONNECTED_RELEASE', true);\n"+CONNECTED_BOOTSTRAP, 1) if connected else FRONT
