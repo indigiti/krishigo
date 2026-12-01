@@ -215,22 +215,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Enable PHP MySQL PDO extension
+        timeout-minutes: 10
         run: |
-          if php -m | grep -qi '^pdo_mysql
-      - name: Exercise existing M8 multiuser API on isolated MySQL
-        run: python3 apps/api-php/tests/production_integration.py -v
-      - name: Exercise M20-M25 platform contracts and cross-role isolation
-        run: python3 apps/api-php/tests/platform_integration.py -v
-; then exit 0; fi
+          if php -m | grep -Fxi pdo_mysql; then exit 0; fi
           for attempt in 1 2 3; do
             if sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update -qq &&
                sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y php-mysql &&
-               php -m | grep -qi '^pdo_mysql
-      - name: Exercise existing M8 multiuser API on isolated MySQL
-        run: python3 apps/api-php/tests/production_integration.py -v
-      - name: Exercise M20-M25 platform contracts and cross-role isolation
-        run: python3 apps/api-php/tests/platform_integration.py -v
-; then
+               php -m | grep -Fxi pdo_mysql; then
               exit 0
             fi
             if [ "$attempt" -lt 3 ]; then sleep $((attempt * 10)); fi
