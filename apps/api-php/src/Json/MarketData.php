@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace KrishiGo\Json;
+require_once __DIR__.'/MarketSync.php';
 
 /** Read-only market import API, isolated from demo CRUD. No outbound requests. */
 final class MarketData {
@@ -27,13 +28,14 @@ final class MarketData {
                     $state=is_file($file)?self::read($file):['status'=>'awaiting_import'];
                     $sources[$source]=['status'=>$state['status']??'unknown','attempted_at'=>$state['attempted_at']??null,'count'=>$state['count']??null];
                 }
-                \kg_json(200,['sources'=>$sources,'storage'=>'json','sugar_automatic'=>false]);
+                \kg_json(200,['sources'=>$sources,'storage'=>'json','sugar_automatic'=>MarketSync::describe($dir,'sugar-wholesale',is_file($dir.'/sugar-wholesale.json'),false)['enabled']||MarketSync::describe($dir,'sugar-tenders',is_file($dir.'/sugar-tenders.json'),false)['enabled'],'sync'=>MarketSync::describe($dir,$key,is_file($dir.'/'.$key.'.json'),false)]);
             }
             if($path!=='/api/v1/staging/market-data/rates')\kg_json(404,['error'=>'not_found']);
             $guard=new \KrishiGo\Modules\Registry(dirname(__DIR__,2).'/fixtures/module-registry.json',\kg_env('KRISHIGO_JSON_STORE_DIR'));
             foreach($guard->snapshot()['modules'] as $row)if($row['id']===1&&!$row['enabled'])\kg_json(404,['error'=>'module_disabled']);
             $file=$dir.'/'.$key.'.json';
-            if(!is_file($file))\kg_json(200,['status'=>'awaiting_import','items'=>[],'count'=>0,'live_quote'=>false]);
+            $sync=MarketSync::describe($dir,$key,is_file($file));
+            if(!is_file($file))\kg_json(200,['status'=>'awaiting_import','items'=>[],'count'=>0,'live_quote'=>false,'sync'=>$sync]);
             $doc=self::read($file);
             if(($doc['schema']??null)!==1||($doc['partition']??null)!==$key||!is_array($doc['records']??null)||!$doc['records']||!is_string($doc['imported_at']??null))throw new \RuntimeException();
             $items=array_slice($doc['records'],(int)$offset,(int)$limit);
@@ -46,7 +48,7 @@ final class MarketData {
                 $item['stale']=$item['report_age_days']>1;
             }
             unset($item);
-            \kg_json(200,['status'=>'published_snapshot','demo'=>false,'live_quote'=>false,'imported_at'=>$doc['imported_at'],'count'=>count($doc['records']),'items'=>$items]);
+            \kg_json(200,['status'=>'published_snapshot','demo'=>false,'live_quote'=>false,'imported_at'=>$doc['imported_at'],'count'=>count($doc['records']),'items'=>$items,'sync'=>$sync]);
         }catch(\Throwable $e){\kg_json(503,['error'=>'market_data_unavailable']);}
     }
     private static function read(string $path):array{

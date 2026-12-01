@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Cron-driven, bounded source synchronization. Web requests never execute this process."""
+import datetime as dt
+import fcntl
+import json
+import os
+from pathlib import Path
+import sys
+import market_import as core
+
+def configured():
+    sources=[("pune","pune",None)]
+    ids=[x.strip() for x in os.getenv("KRISHIGO_SYNC_NATIONAL_MARKETS","").split(",") if x.strip()]
+    if len(ids)>24 or len(set(ids))!=len(ids):raise ValueError("invalid market list")
+    for key in ids:
+        core.partition("national",key);sources.append((key,"national",key))
+    for key in ("sugar-wholesale","sugar-tenders"):
+        try:core.sugar_url(key)
+        except ValueError:continue
+        sources.append((key,key,None))
+    return sources
+
+def state(root,key):
+    try:
+        d=core.read(root/(key+".status.json"))
+        t=dt.datetime.fromisoformat(d["attempted_at"])
+        return d,t.timestamp()
+    except (OSError,ValueError,TypeError,KeyError,AttributeError):
+        return {},0
+
+def due(root,entry,now):
+    key,source,_=entry
+    d,last=state(root,key)
+    interval=3600 if d.get("status")=="failed" else core.REGISTRY[source]["interval"]
+    if not (root/(key+".json")).is_file() and d.get("status")!="failed":interval=60
+    return last+interval<=now,last
+
+def tick(root, runner=core.run, now=None):
+    now=now if now is not None else dt.datetime.now(dt.timezone.utc).timestamp()
+    lock=root/"sync-worker.lock"
+    if lock.is_symlink():raise ValueError("unsafe worker lock")
+    with lock.open("a") as fp:
+        try:fcntl.flock(fp,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError:return {"status":"busy"}
+        heartbeat=root/"sync-heartbeat.json"
+        sources=configured()
+        info={"schema":1,"heartbeat_at":core.stamp(),"status":"running","configured":[x[0] for x in sources],"results":{}}
+        core.atomic(heartbeat,info)
+        candidates=[]
+        for entry in sources:
+            ready,last=due(root,entry,now)
+            if ready:
+                signal=root/(entry[0]+".refresh-request")
+                candidates.append((0 if signal.is_file() and not signal.is_symlink() else 1,last,entry))
+        # At most three bounded imports per tick; old requests have priority without bypassing cooldown.
+        for _,_,(key,source,market) in sorted(candidates)[:3]:
+            info["active_source"]=key;info["heartbeat_at"]=core.stamp();core.atomic(heartbeat,info)
+            try:
+                out=runner(root,source,market=market,scheduled=True)
+                info["results"][key]=out.get("status","unknown")
+            except BlockingIOError:
+                info["results"][key]="busy";continue
+            except Exception:
+                info["results"][key]="failed"
+            signal=root/(key+".refresh-request")
+            if not signal.is_symlink():signal.unlink(missing_ok=True)
+        info.pop("active_source",None);info["heartbeat_at"]=core.stamp()
+        info["status"]="degraded" if "failed" in info["results"].values() else "healthy"
+        core.atomic(heartbeat,info);return info
+
+def main():
+    try:
+        if os.getenv("KRISHIGO_MARKET_IMPORT")!="enabled" or os.getenv("KRISHIGO_MARKET_SYNC")!="enabled":raise ValueError("disabled")
+        os.umask(0o077)
+        result=tick(core.root_path())
+        print(json.dumps(result))
+        return 1 if result.get("status")=="degraded" else 0
+    except Exception as e:
+        print(json.dumps({"status":"failed","type":type(e).__name__}));return 1
+if __name__=="__main__":sys.exit(main())

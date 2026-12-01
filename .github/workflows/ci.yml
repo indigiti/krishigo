@@ -49,10 +49,10 @@ jobs:
           python3 tools/test_package_digiops.py
           python3 tools/package_staging.py --output krishigo-staging-static.zip
           python3 tools/package_digiops.py --output release
-      - name: Upload DigiOps release for public_html/krishigo/
+      - name: Upload legacy static demo for isolated review only
         uses: actions/upload-artifact@v4
         with:
-          name: digiops-release
+          name: krishigo-legacy-demo-review
           path: release/
           include-hidden-files: true
           if-no-files-found: error
@@ -92,7 +92,9 @@ jobs:
           VITE_MANDI_API_BASE_URL: /krishigo/api/v1/mandi/daily
       - name: Package dedicated connected JSON candidate
         working-directory: .
-        run: python3 tools/package_php_pilot.py --connected --output connected-json-review
+        run: |
+          python3 tools/package_php_pilot.py --connected --output connected-json-review
+          python3 tools/check_connected_payload.py connected-json-review
       - uses: actions/upload-artifact@v4
         with:
           name: krishigo-connected-json-review
@@ -100,6 +102,14 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 14
+      - name: Upload canonical connected DigiOps candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: digiops-release
+          path: connected-json-review/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
   browser:
     needs: web
     runs-on: ubuntu-latest
@@ -156,12 +166,14 @@ jobs:
         run: php -l apps/api-php/src/Json/FarmWorkspace.php && php apps/api-php/tests/json_foundations_test.php
       - name: Exercise offline JSON backup and checksum restore
         run: python3 tools/test_json_runtime_backup.py -v
+      - name: Lint JSON account API
+        run: php -l apps/api-php/src/Json/AccountApi.php && php -l apps/api-php/src/Json/PersonalWorkspace.php && php -l apps/api-php/src/Json/TradeApi.php && php -l apps/api-php/src/Json/EditorialContent.php && php -l apps/api-php/src/Json/MediaApi.php && php -l apps/api-php/src/Json/WeatherApi.php && php -l apps/api-php/src/Json/ServiceBoard.php && php -l apps/api-php/src/Json/CivicWorkflows.php && php -l apps/api-php/src/Json/CropHistory.php && php -l apps/api-php/src/Json/KnowledgeAssistant.php && php apps/api-php/tests/weather_normalize_test.php
       - name: Exercise PHP HTTP contracts
         run: python3 apps/api-php/tests/integration.py -v && python3 apps/api-php/tests/test_mode_boundary.py -v && python3 apps/api-php/tests/json_modules_integration.py -v && python3 apps/api-php/tests/json_workflows_integration.py -v && python3 apps/api-php/tests/json_store_concurrency.py -v && python3 apps/api-php/tests/inputs_integration.py -v
       - name: Test stable record GUID migration and owner isolation
         run: php -l apps/api-php/src/Json/RecordGuid.php && php apps/api-php/tests/record_guid_test.php
       - name: Test isolated market import engine
-        run: php -l apps/api-php/src/Json/MarketData.php && python3 apps/api-php/tests/market_import_test.py -v
+        run: php -l apps/api-php/src/Json/MarketData.php && php -l apps/api-php/src/Json/MarketSync.php && python3 apps/api-php/tests/market_import_test.py -v && python3 apps/api-php/tests/market_sync_test.py -v
       - name: Test exchange EOD import engine
         run: php -l apps/api-php/src/Json/CommodityData.php && python3 apps/api-php/tests/commodity_import_test.py -v
       - name: Synthetic local PHP latency baseline (not Cloudways RUM)

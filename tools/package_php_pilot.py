@@ -14,13 +14,13 @@ from package_staging import ROOT
 
 SRC = ROOT / 'apps' / 'api-php'
 BACKEND = (
-    'public/index.php', 'src/Core.php',
+    'public/index.php', 'src/Core.php', 'src/Json/AccountApi.php', 'src/Json/PersonalWorkspace.php', 'src/Json/TradeApi.php', 'src/Json/EditorialContent.php', 'src/Json/MediaApi.php', 'src/Json/WeatherApi.php', 'src/Json/ServiceBoard.php', 'src/Json/CivicWorkflows.php', 'src/Json/CropHistory.php', 'src/Json/KnowledgeAssistant.php',
     'src/Modules/Registry.php',
     'src/Json/Api.php', 'src/Json/Doctor.php',
     'src/Json/Services.php', 'src/Json/Store.php', 'src/Json/WorkflowRepository.php', 'src/Json/RecordGuid.php', 'src/Json/FarmWorkspace.php',
     'src/Json/Queue.php', 'src/Json/ModuleDrafts.php', 'src/Json/LiveMandi.php',
     'src/Json/InputContracts.php', 'src/Json/Inputs.php',
-    'src/Json/MarketData.php', 'bin/market_import.py',
+    'src/Json/MarketData.php', 'src/Json/MarketSync.php', 'bin/market_import.py', 'bin/market_sync.py',
     'src/Json/CommodityData.php', 'bin/commodity_import.py', 'fixtures/commodity-exchanges.json',
     'fixtures/catalog.json', 'fixtures/module-registry.json',
     'fixtures/module-workflow-contracts.json', 'src/Json/Contracts.php',
@@ -100,7 +100,8 @@ def package(destination: Path, connected: bool = False) -> dict:
     info = package_static(destination)
     public = destination / 'public'
     private = destination / 'private' / 'api-service'
-    for relative in BACKEND:
+    payload = tuple(p for p in BACKEND if not connected or p != 'fixtures/catalog.json')
+    for relative in payload:
         source = SRC / relative
         if not source.is_file() or source.is_symlink():
             raise ValueError('Missing or unsafe private source: ' + relative)
@@ -109,7 +110,8 @@ def package(destination: Path, connected: bool = False) -> dict:
         shutil.copyfile(source, target)
     api = public / 'api' / 'v1'
     api.mkdir(parents=True, exist_ok=True)
-    (api / 'index.php').write_text(FRONT, encoding='utf-8')
+    entry = FRONT.replace('declare(strict_types=1);', "declare(strict_types=1);\ndefine('KG_CONNECTED_RELEASE', true);", 1) if connected else FRONT
+    (api / 'index.php').write_text(entry, encoding='utf-8')
     (api / '.htaccess').write_text(CHILD_RULES, encoding='utf-8')
     apache = public / '.htaccess'
     rules = apache.read_text(encoding='utf-8')
@@ -129,13 +131,13 @@ def package(destination: Path, connected: bool = False) -> dict:
         'database': 'none',
     })
     if connected:
-        meta.update({'version': 'm30-connected-json-candidate', 'dataMode': 'connected-json',
+        meta.update({'version': 'm41-m60-connected-json-candidate', 'dataMode': 'connected-json',
                      'providerVerification': 'required', 'operationalStatus': 'protected-pilot'})
         (public / 'STAGING_ONLY.txt').write_text(
             'Protected JSON candidate. No database, real commerce or diagnosis. '
             'Mandi provider requires separate authorized host configuration.\n', encoding='utf-8')
     (destination / 'RELEASE.json').write_text(json.dumps(meta, indent=2)+'\n')
-    return {'destination': str(destination), 'private_files': len(BACKEND),
+    return {'destination': str(destination), 'private_files': len(payload),
             'public_api_bootstrap': 'public/api/v1/index.php',
             'source_sha': os.getenv('GITHUB_SHA', 'local'),
             'static_files': info['publicFiles']}

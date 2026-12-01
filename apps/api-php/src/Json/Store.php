@@ -14,7 +14,7 @@ require_once __DIR__.'/RecordGuid.php';
 final class Store implements WorkflowRepository {
     private const DOMAINS = ['marketplace','buyers','community','plant','services','editorial'];
     // Isolated module-11 repositories. Existing workflow health and domain routes stay unchanged.
-    private const INPUT_DOMAINS = ['input-products','input-sources','input-soil','input-applications','input-plans','input-suppliers','input-offers','input-enquiries','input-ocr','input-regulatory','input-recalls','input-expert','input-watches','farm-fields'];
+    private const INPUT_DOMAINS = ['input-products','input-sources','input-soil','input-applications','input-plans','input-suppliers','input-offers','input-enquiries','input-ocr','input-regulatory','input-recalls','input-expert','input-watches','farm-fields','farm-activity','source-news','source-knowledge','source-schemes','source-learning','source-finance'];
     private string $directory;
 
     public function __construct(string $directory) {
@@ -32,7 +32,7 @@ final class Store implements WorkflowRepository {
     private function path(string $domain, string $kind): string {
         if (!in_array($domain, self::DOMAINS, true) &&
             !in_array($domain, self::INPUT_DOMAINS, true) &&
-            preg_match('/^module-(?:[1-9]|1[0-9]|2[0-5])$/D', $domain)!==1)
+            preg_match('/^(?:module-(?:[1-9]|1[0-9]|2[0-5])|board-(?:request-)?(?:9|10|12|13|15|17|19|22|24))$/D', $domain)!==1)
             throw new RuntimeException('UNKNOWN_DOMAIN');
         return $this->directory . '/workflow-' . $domain . '-' . $kind . '.json';
     }
@@ -219,6 +219,7 @@ final class Store implements WorkflowRepository {
             foreach ($doc['records'] as &$record) {
                 if (!RecordGuid::matches($record,$id)) continue;
                 if ($record['status'] !== 'pending-demo') throw new RuntimeException('ALREADY_REVIEWED');
+                if ((str_starts_with($domain,'source-')||str_starts_with($domain,'board-')) && ($reviewer===null || hash_equals($record['owner'],$reviewer))) throw new RuntimeException('SELF_REVIEW_FORBIDDEN');
                 $record['status'] = $decision === 'approve' ? 'reviewed-demo' : 'rejected-demo';
                 if ($reviewer !== null && $reason !== null) {
                     if (strlen($reviewer)>100 || strlen($reason)>300) throw new RuntimeException('FIELD_INVALID');
@@ -256,6 +257,67 @@ final class Store implements WorkflowRepository {
             $total=count($items);
             return ['items'=>array_map(self::visible(...),array_slice(array_reverse($items),($page-1)*$limit,$limit)),
                     'page'=>$page,'limit'=>$limit,'total'=>$total,'recovered'=>$state['recovered']];
+        });
+    }
+
+    /** Paginated reviewed collection, never pending records. */
+    public function reviewedPage(string $domain,int $page,int $limit): array {
+        if($page<1||$page>500||$limit<1||$limit>50)throw new RuntimeException('FIELD_INVALID');
+        return $this->synchronized($domain,function(array $state)use($page,$limit){
+            $items=array_values(array_filter($state['doc']['records'],fn($r)=>$r['status']==='reviewed-demo'));
+            return ['items'=>array_map(self::visible(...),array_slice(array_reverse($items),($page-1)*$limit,$limit)),
+                    'page'=>$page,'limit'=>$limit,'total'=>count($items)];
+        });
+    }
+
+    /** Service board lookup: only published listings may receive nonbinding enquiries. */
+    public function reviewedRecord(string $domain,string $guid): array {
+        return $this->synchronized($domain,function(array $state)use($guid){
+            foreach($state['doc']['records'] as $r)if(RecordGuid::matches($r,$guid)&&$r['status']==='reviewed-demo')return self::visible($r);
+            throw new RuntimeException('RECORD_NOT_FOUND');
+        });
+    }
+
+    public function boardWithdraw(string $domain,string $guid,string $owner): array {
+        return $this->synchronized($domain,function(array $state)use($domain,$guid,$owner){
+            $doc=$state['doc'];
+            foreach($doc['records'] as &$r){
+                if(!RecordGuid::matches($r,$guid)||!hash_equals($r['owner'],$owner))continue;
+                if(($r['fields']['listing_state']??'')==='withdrawn')return self::visible($r);
+                if(!in_array($r['status'],['pending-demo','reviewed-demo'],true))throw new RuntimeException('ALREADY_REVIEWED');
+                $r['status']='rejected-demo';$r['fields']['listing_state']='withdrawn';$r['fields']['withdrawn_at']=gmdate('c');
+                $visible=self::visible($r);unset($r);$this->persist($domain,$doc);return $visible;
+            }
+            throw new RuntimeException('RECORD_NOT_FOUND');
+        });
+    }
+
+    /** Both participants, never moderators or other customers, may read a private enquiry. */
+    public function boardRequestPage(string $domain,string $owner,int $page): array {
+        if($page<1||$page>500)throw new RuntimeException('FIELD_INVALID');
+        return $this->synchronized($domain,function(array $state)use($owner,$page){
+            $rows=array_values(array_filter($state['doc']['records'],fn($r)=>hash_equals($r['owner'],$owner)||hash_equals((string)($r['fields']['recipient']??''),$owner)));
+            return ['items'=>array_map(self::visible(...),array_slice(array_reverse($rows),($page-1)*30,30)),'total'=>count($rows),'page'=>$page,'limit'=>30];
+        });
+    }
+
+    public function boardRequestDecision(string $domain,string $guid,string $actor,int $revision,string $decision,string $response): array {
+        return $this->synchronized($domain,function(array $state)use($domain,$guid,$actor,$revision,$decision,$response){
+            $doc=$state['doc'];
+            foreach($doc['records'] as &$r){
+                if(!RecordGuid::matches($r,$guid))continue;
+                $sender=hash_equals($r['owner'],$actor);$recipient=hash_equals((string)($r['fields']['recipient']??''),$actor);
+                if(!$sender&&!$recipient)throw new RuntimeException('RECORD_NOT_FOUND');
+                if(($r['fields']['revision']??1)!==$revision||($r['fields']['request_state']??'')!=='open')throw new RuntimeException('REVISION_CONFLICT');
+                if($sender&&$decision==='cancel')$next='cancelled';
+                elseif($recipient&&in_array($decision,['respond','decline'],true))$next=$decision==='respond'?'responded':'declined';
+                else throw new RuntimeException('DECISION_FORBIDDEN');
+                $r['fields']['request_state']=$next;$r['fields']['revision']=$revision+1;
+                if($next==='responded')$r['fields']['response']=$response;
+                $r['fields']['updated_at']=gmdate('c');
+                $visible=self::visible($r);unset($r);$this->persist($domain,$doc);return $visible;
+            }
+            throw new RuntimeException('RECORD_NOT_FOUND');
         });
     }
 

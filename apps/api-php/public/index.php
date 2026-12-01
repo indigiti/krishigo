@@ -27,11 +27,71 @@ if (kg_env('KRISHIGO_API_MODE') === 'production') {
     \KrishiGo\Production\Api::dispatch($method, $path);
 }
 
+// Connected account management is separate from legacy SQL and fixture modes.
+if (in_array($path,['/api/v1/auth/register','/api/v1/account/profile','/api/v1/account/password','/api/v1/account/dashboard','/api/v1/admin/accounts'],true)) {
+    require_once dirname(__DIR__).'/src/Json/AccountApi.php';
+    \KrishiGo\Json\AccountApi::dispatch($method,$path);
+}
+
 // Optional government daily mandi feed. Unlike demo fixtures, this endpoint never fabricates rates.
 // Enabled only on reviewed staging hosts with an OGD key and private JSON cache.
 if ($path === '/api/v1/mandi/daily' && kg_env('KRISHIGO_API_MODE') !== 'production') {
     require_once dirname(__DIR__) . '/src/Json/LiveMandi.php';
     \KrishiGo\Json\LiveMandi::dispatch($method, $_GET);
+}
+
+// Reviewed knowledge retrieval and optional source-grounded model responses.
+if (str_starts_with($path,'/api/v1/knowledge-assistant/')) {
+    require_once dirname(__DIR__).'/src/Json/KnowledgeAssistant.php';
+    \KrishiGo\Json\KnowledgeAssistant::dispatch($method,$path);
+}
+
+// Historical physical market observations from authorized imported reports.
+if (str_starts_with($path,'/api/v1/crop-history/')) {
+    require_once dirname(__DIR__).'/src/Json/CropHistory.php';
+    \KrishiGo\Json\CropHistory::dispatch($method,$path);
+}
+
+// Persistent FPO membership and consent-based recognition.
+if (preg_match('~^/api/v1/(fpo|recognition)(/|$)~D',$path)) {
+    require_once dirname(__DIR__).'/src/Json/CivicWorkflows.php';
+    \KrishiGo\Json\CivicWorkflows::dispatch($method,$path);
+}
+
+// Moderated service, job and other nonbinding user listings.
+if (str_starts_with($path,'/api/v1/service-board/')) {
+    require_once dirname(__DIR__).'/src/Json/ServiceBoard.php';
+    \KrishiGo\Json\ServiceBoard::dispatch($method,$path);
+}
+
+// Authorized weather forecast, no fabricated fallback or official alert claims.
+if (str_starts_with($path,'/api/v1/weather/')) {
+    require_once dirname(__DIR__).'/src/Json/WeatherApi.php';
+    \KrishiGo\Json\WeatherApi::dispatch($method,$path);
+}
+
+// Private authenticated media vault.
+if ($path==='/api/v1/account/media'||str_starts_with($path,'/api/v1/account/media/')) {
+    require_once dirname(__DIR__).'/src/Json/MediaApi.php';
+    \KrishiGo\Json\MediaApi::dispatch($method,$path);
+}
+
+// Source-attributed editorial content; separate from sample news and guides.
+if (str_starts_with($path,'/api/v1/content-library/')) {
+    require_once dirname(__DIR__).'/src/Json/EditorialContent.php';
+    \KrishiGo\Json\EditorialContent::dispatch($method,$path);
+}
+
+// User-entered offers and nonbinding enquiries, separate from demo data.
+if (str_starts_with($path,'/api/v1/trade/')) {
+    require_once dirname(__DIR__).'/src/Json/TradeApi.php';
+    \KrishiGo\Json\TradeApi::dispatch($method,$path);
+}
+
+// Owner-only search, notifications and farm activity records.
+if (str_starts_with($path,'/api/v1/account/activity/') || in_array($path,['/api/v1/account/search','/api/v1/account/notifications'],true)) {
+    require_once dirname(__DIR__).'/src/Json/PersonalWorkspace.php';
+    \KrishiGo\Json\PersonalWorkspace::dispatch($method,$path);
 }
 
 // Private, owner-scoped farm field workspace; no external publication.
@@ -135,6 +195,11 @@ if ($method === 'OPTIONS') kg_json(405, ['error' => 'cross_origin_not_supported'
 
 if (in_array($method, ['GET','HEAD'], true)) {
     if ($path === '/healthz') kg_json(200, ['ok' => true, 'service' => 'krishigo-api']);
+    if (kg_connected_release() && in_array($path,['/api/v1/status','/api/v1/capabilities'],true))kg_json(200,[
+        'ok'=>true,'mode'=>'connected-json','database'=>'none','fixtures'=>false,
+        'registration'=>kg_env('KRISHIGO_JSON_REGISTRATION')==='enabled'&&kg_stage_auth_enabled()&&kg_env('KRISHIGO_STAGE_ACCOUNTS_FILE')!=='',
+        'plant_diagnosis'=>false,'verified_identity'=>false,'external_delivery'=>false
+    ]);
     if ($path === '/api/v1/status' || $path === '/api/v1/capabilities') kg_json(200, [
         'ok' => true, 'service' => 'krishigo-api', 'stage' => 'M2-fixtures',
         'database' => 'disabled', 'fixtures' => 'fictional', 'public_writes' => false,
@@ -153,6 +218,7 @@ if (in_array($method, ['GET','HEAD'], true)) {
         kg_fixture_record('listings', (int)$matches[1]);
     }
     if ($path === '/api/v1/admin/review-cases') {
+        if(kg_connected_release())kg_json(404,['error'=>'fixture_disabled']);
         kg_require_roles(['editor','admin']);
         kg_json(200, ['demo' => true, 'writes_enabled' => false, 'items' => [
             ['id' => 'RV-101', 'type' => 'profile', 'status' => 'sample_pending', 'reason' => 'Sample seller identity evidence required'],
@@ -168,6 +234,7 @@ if (in_array($method, ['GET','HEAD'], true)) {
         kg_json(200, ['identity' => kg_identity(), 'staging_only' => true]);
     }
     if ($path === '/api/v1/admin/moderation') {
+        if(kg_connected_release())kg_json(404,['error'=>'fixture_disabled']);
         kg_require_roles(['editor','admin']);
         kg_json(200, ['items' => [
             ['id' => 'demo-1', 'type' => 'community', 'reason' => 'Example pending review', 'status' => 'sample'],
@@ -182,6 +249,10 @@ if ($method === 'POST' && $path === '/api/v1/auth/login') {
     $username = $input['username'] ?? null;
     $password = $input['password'] ?? null;
     if (!is_string($username) || !is_string($password) || strlen($username) > 100 || strlen($password) > 200) kg_json(422, ['error' => 'invalid_credentials']);
+    if(kg_connected_release()){
+        require_once dirname(__DIR__).'/src/Json/AccountApi.php';
+        \KrishiGo\Json\AccountApi::rate('login',strtolower($username),20,900);
+    }
     kg_begin_session();
     $attempts = (int)($_SESSION['failed_logins'] ?? 0);
     $firstAttempt = (int)($_SESSION['first_failure_at'] ?? time());

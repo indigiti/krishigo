@@ -117,7 +117,9 @@ function kg_require_roles(array $roles): array {
     if (!in_array($identity['role'], $roles, true)) kg_json(403, ['error' => 'permission_denied']);
     return $identity;
 }
+function kg_connected_release(): bool {return defined('KG_CONNECTED_RELEASE') && KG_CONNECTED_RELEASE===true || kg_env('KRISHIGO_CONNECTED_RELEASE')==='enabled';}
 function kg_fixture(string $key): never {
+    if(kg_connected_release())kg_json(404,['error'=>'fixture_disabled']);
     $path = dirname(__DIR__) . '/fixtures/catalog.json';
     $payload = json_decode((string)file_get_contents($path), true, 16, JSON_THROW_ON_ERROR);
     if (!isset($payload[$key]) || !is_array($payload[$key])) kg_json(500, ['error' => 'fixture_not_found']);
@@ -126,6 +128,7 @@ function kg_fixture(string $key): never {
 
 /** Allowlisted, read-only fixture detail lookup; never takes a filesystem path from a request. */
 function kg_fixture_record(string $key, int $recordId): never {
+    if(kg_connected_release())kg_json(404,['error'=>'fixture_disabled']);
     $path = dirname(__DIR__) . '/fixtures/catalog.json';
     $catalog = json_decode((string)file_get_contents($path), true, 16, JSON_THROW_ON_ERROR);
     foreach (($catalog[$key] ?? []) as $entry) {
