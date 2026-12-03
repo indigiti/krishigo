@@ -45,15 +45,27 @@ final class MarketData {
                 $doc=self::read($file);
                 if(($doc['schema']??null)!==1||($doc['dataset']??null)!==$dataset||!is_array($doc['records']??null)||count($doc['records'])>25000||!is_string($doc['imported_at']??null))throw new \RuntimeException();
                 if($publicRead&&(($doc['public']??false)!==true||trim(\kg_env('KRISHIGO_SUGAR360_RIGHTS_REFERENCE'))===''||!hash_equals((string)($doc['rights_sha256']??''),hash('sha256',\kg_env('KRISHIGO_SUGAR360_RIGHTS_REFERENCE')))))\kg_json(403,['error'=>'licensed_market_not_configured']);
-                $rows=$doc['records'];
+                $rows=$doc['records'];$locations=[];
+                if($dataset==='ex-mill'&&is_file($dir.'/sugar360-locations.json')){
+                    $geo=self::read($dir.'/sugar360-locations.json');
+                    if(($geo['schema']??null)!==1||!is_array($geo['records']??null)||count($geo['records'])>10000)throw new \RuntimeException();
+                    foreach($geo['records'] as $g){
+                        if(!is_array($g)||!is_string($g['mill_code']??null)||!preg_match('/^[A-Z0-9]{1,20}$/D',$g['mill_code'])||!is_numeric($g['latitude']??null)||!is_numeric($g['longitude']??null)||$g['latitude']<6||$g['latitude']>38||$g['longitude']<68||$g['longitude']>98||isset($locations[$g['mill_code']]))throw new \RuntimeException();
+                        $locations[$g['mill_code']]=$g;
+                    }
+                }
                 $items=array_slice($rows,(int)$offset,(int)$limit);
                 $today=(new \DateTimeImmutable('today',new \DateTimeZone('Asia/Kolkata')))->format('Y-m-d');
                 foreach($items as &$item){
                     if(!is_array($item)||($item['dataset']??null)!==$dataset||!is_string($item['guid']??null)||!is_string($item['report_date']??null)||$item['report_date']>$today||!is_numeric($item['price']??null)||(float)$item['price']<=0)throw new \RuntimeException();
-                    $item=array_intersect_key($item,array_flip(['guid','dataset','report_date','market','grade','season','unit','currency','tax_basis','price','mill_code','state_zone','rate_ex_gst','gst_amount','payment_date','lifting_date','contract_month','change_raw','volume']));
+                    $g=$locations[$item['mill_code']??'']??null;
+                    if($g!==null&&strcasecmp(trim((string)($item['state_zone']??'')),trim((string)($g['state']??'')))===0){
+                        $item['location']=array_intersect_key($g,array_flip(['guid','latitude','longitude','district','verified_date']));
+                    }
+                    $item=array_intersect_key($item,array_flip(['guid','dataset','report_date','market','grade','season','unit','currency','tax_basis','price','mill_code','state_zone','rate_ex_gst','gst_amount','payment_date','lifting_date','contract_month','change_raw','volume','location']));
                 }
                 unset($item);
-                \kg_json(200,['status'=>'published_snapshot','items'=>$items,'count'=>count($rows),'snapshot_id'=>hash('sha256',json_encode($rows,JSON_THROW_ON_ERROR)),'imported_at'=>$doc['imported_at'],'live_quote'=>false]);
+                \kg_json(200,['status'=>'published_snapshot','items'=>$items,'count'=>count($rows),'snapshot_id'=>hash('sha256',json_encode([$rows,$locations],JSON_THROW_ON_ERROR)),'imported_at'=>$doc['imported_at'],'live_quote'=>false]);
             }
             $file=$dir.'/'.$key.'.json';
             $sync=MarketSync::describe($dir,$key,is_file($file));

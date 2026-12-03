@@ -5,7 +5,7 @@ const fixed:Record<string,string>={
  'mandi-prices':'mandi','buy-sell-marketplace':'marketplace',
  'mandi-pune':'mandi/pune','mandi-india':'mandi/india',
  commodities:'commodities','commodity-mcx':'commodities/mcx','commodity-ncdex':'commodities/ncdex',
- 'commodity-global':'commodities/global',sugar:'sugar','sugar-wholesale':'sugar/wholesale','sugar-tenders':'sugar/tenders'
+ 'commodity-global':'commodities/global',sugar:'sugar','sugar-wholesale':'sugar/wholesale','sugar-tenders':'sugar/tenders','sugar-nearby':'sugar/nearby','sugar-map':'sugar/map','sugar-mills':'sugar/mills'
 };
 const map=new Map<string,string>(registry.modules.map(m=>[m.key,m.key]));
 for(const [key,path] of Object.entries(fixed))map.set(key,path);
