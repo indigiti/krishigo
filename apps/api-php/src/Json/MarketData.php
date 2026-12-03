@@ -7,6 +7,7 @@ require_once __DIR__.'/MarketSync.php';
 final class MarketData {
     public static function dispatch(string $method,string $path): never {
         if(\kg_env('KRISHIGO_MARKET_IMPORT')!=='enabled')\kg_json(404,['error'=>'market_import_disabled']);
+        if($path==='/api/v1/staging/market-data/sugar360-admin'){require_once __DIR__.'/Sugar360Admin.php';Sugar360Admin::dispatch($method);}
         $publicRead=\kg_connected_release()&&\kg_env('KRISHIGO_PUBLIC_LICENSED_MARKETS')==='enabled'&&$method==='GET'&&$path==='/api/v1/staging/market-data/rates';
         if(!$publicRead){
             if(!\kg_stage_auth_enabled()||\kg_env('KRISHIGO_JSON_WORKFLOWS')!=='enabled')\kg_json(503,['error'=>'protected_runtime_required']);
