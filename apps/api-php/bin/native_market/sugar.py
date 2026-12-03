@@ -55,7 +55,7 @@ def parse(body,source,unit,today):
                     candidate.append(row(c.title(),c,"S-30" if c=="hyderabad" else "M-30",day,unit,n))
             else:
                 code=get("millcode")
-                if not re.fullmatch(r"[0-9]{1,20}",code):raise ValueError("invalid mill code")
+                if not re.fullmatch(r"[A-Za-z0-9]{1,20}",code):raise ValueError("invalid mill code")
                 name=get("millname");grade=get("grade");season=get("season");state=get("statezone")
                 if not all((name,grade,season,state)):raise ValueError("incomplete mill report")
                 base,tax,total=(number(get(k)) for k in ("rate","rategst","ratewithgst"))
@@ -65,9 +65,10 @@ def parse(body,source,unit,today):
                 if tender in ("","-","—"):tender=None
                 identity=json.dumps([code,day,grade,season,pay,lift,tender,str(base),str(tax),str(total)],ensure_ascii=False)
                 rid="report-"+hashlib.sha256(identity.encode()).hexdigest()[:24]
-                candidate.append(row(name,"mill-"+code,grade,day,unit,total,tender_id=rid,tender_number=tender,mill_code=code,state_zone=state,season=season,payment_date=pay,lifting_date=lift,rate_ex_gst=str(base),gst_amount=str(tax)))
+                candidate.append(row(name,"mill-"+code.lower(),grade,day,unit,total,tender_id=rid,tender_number=tender,mill_code=code,state_zone=state,season=season,payment_date=pay,lifting_date=lift,rate_ex_gst=str(base),gst_amount=str(tax)))
             if len(candidate)>25000:raise ValueError("oversized sugar table")
-        if len(candidate)>len(out):out=candidate
+        if candidate and out:raise ValueError("multiple populated matching sugar tables; select an explicit report")
+        if candidate:out=candidate
     if not out:raise ValueError("no populated sugar report table")
     # Latest observation per city/mill. Retain every distinct grade/quote on that date.
     latest={}

@@ -14,7 +14,7 @@ final class MarketData {
         }
         if($method!=='GET')\kg_json(405,['error'=>'method_not_allowed']);
         $key=$_GET['partition']??'pune';$limit=$_GET['limit']??'50';$offset=$_GET['offset']??'0';
-        if(!is_string($key)||!preg_match('/^(pune|sugar-wholesale|sugar-tenders|agmarknet-[a-z0-9-]{1,100})$/D',$key)
+        if(!is_string($key)||!preg_match('/^(pune|sugar-wholesale|sugar-tenders|sugar360-(?:ex-mill|wholesale|retail|spot|london|new-york)|agmarknet-[a-z0-9-]{1,100})$/D',$key)
             ||!is_string($limit)||!preg_match('/^[0-9]{1,3}$/D',$limit)||(int)$limit<1||(int)$limit>200
             ||!is_string($offset)||!preg_match('/^[0-9]{1,5}$/D',$offset))\kg_json(422,['error'=>'invalid_query']);
         $history=$_GET['history']??'0';
@@ -38,6 +38,23 @@ final class MarketData {
             if($path!=='/api/v1/staging/market-data/rates')\kg_json(404,['error'=>'not_found']);
             $guard=new \KrishiGo\Modules\Registry(dirname(__DIR__,2).'/fixtures/module-registry.json',\kg_env('KRISHIGO_JSON_STORE_DIR'));
             foreach($guard->snapshot()['modules'] as $row)if($row['id']===1&&!$row['enabled'])\kg_json(404,['error'=>'module_disabled']);
+            if(str_starts_with($key,'sugar360-')){
+                $dataset=substr($key,9);
+                $file=$dir.'/'.$key.'.json';
+                if(!is_file($file))\kg_json(200,['status'=>'awaiting_import','items'=>[],'count'=>0,'live_quote'=>false]);
+                $doc=self::read($file);
+                if(($doc['schema']??null)!==1||($doc['dataset']??null)!==$dataset||!is_array($doc['records']??null)||count($doc['records'])>25000||!is_string($doc['imported_at']??null))throw new \RuntimeException();
+                if($publicRead&&(($doc['public']??false)!==true||trim(\kg_env('KRISHIGO_SUGAR360_RIGHTS_REFERENCE'))===''||!hash_equals((string)($doc['rights_sha256']??''),hash('sha256',\kg_env('KRISHIGO_SUGAR360_RIGHTS_REFERENCE')))))\kg_json(403,['error'=>'licensed_market_not_configured']);
+                $rows=$doc['records'];
+                $items=array_slice($rows,(int)$offset,(int)$limit);
+                $today=(new \DateTimeImmutable('today',new \DateTimeZone('Asia/Kolkata')))->format('Y-m-d');
+                foreach($items as &$item){
+                    if(!is_array($item)||($item['dataset']??null)!==$dataset||!is_string($item['guid']??null)||!is_string($item['report_date']??null)||$item['report_date']>$today||!is_numeric($item['price']??null)||(float)$item['price']<=0)throw new \RuntimeException();
+                    $item=array_intersect_key($item,array_flip(['guid','dataset','report_date','market','grade','season','unit','currency','tax_basis','price','mill_code','state_zone','rate_ex_gst','gst_amount','payment_date','lifting_date','contract_month','change_raw','volume']));
+                }
+                unset($item);
+                \kg_json(200,['status'=>'published_snapshot','items'=>$items,'count'=>count($rows),'snapshot_id'=>hash('sha256',json_encode($rows,JSON_THROW_ON_ERROR)),'imported_at'=>$doc['imported_at'],'live_quote'=>false]);
+            }
             $file=$dir.'/'.$key.'.json';
             $sync=MarketSync::describe($dir,$key,is_file($file));
             if(!is_file($file))\kg_json(200,['status'=>'awaiting_import','items'=>[],'count'=>0,'live_quote'=>false,'sync'=>$sync]);
