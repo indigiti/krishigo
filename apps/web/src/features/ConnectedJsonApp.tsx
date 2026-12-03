@@ -33,6 +33,7 @@ const PublishedMandi = lazy(() => import('./PublishedMandi'));
 const MarketReports = lazy(() => import('./MarketImports'));
 const SugarTenderReports = lazy(() => import('./SugarTenderIntelligence'));
 const Sugar360 = lazy(() => import('./Sugar360'));
+const NearbySugarMills = lazy(() => import('./NearbySugarMills'));
 const CommodityReports = lazy(() => import('./CommodityMarkets'));
 const Controls = lazy(() => import('./SharedModuleControlPanel'));
 const domains: Partial<Record<number,DemoDomain>> = {4:'community',21:'plant'};
@@ -79,7 +80,7 @@ export default function ConnectedJsonApp(){
  },[]);
  const mod=registry.modules.find(m=>m.key===route);
  const domain=mod?domains[mod.id]:undefined;
- const title=mod?name(mod):({home:'Overview',account:'My account',farm:labels.farm,'personal-search':'Search my records',notifications:'Review updates',media:'Private documents','farm-activity':'Farm activity',admin:labels.admin,'admin-centre':'Administration','account-admin':'User management',operations:'Data imports','mandi-pune':'Pune APMC','mandi-india':'National mandi rates',sugar:'Sugar intelligence','sugar-wholesale':'Wholesale sugar prices','sugar-tenders':'Sugar tender reports',commodities:'Commodity markets'} as Record<string,string>)[route]??labels.records;
+ const title=mod?name(mod):({home:'Overview',account:'My account',farm:labels.farm,'personal-search':'Search my records',notifications:'Review updates',media:'Private documents','farm-activity':'Farm activity',admin:labels.admin,'admin-centre':'Administration','account-admin':'User management',operations:'Data imports','mandi-pune':'Pune APMC','mandi-india':'National mandi rates',sugar:'Sugar intelligence','sugar-nearby':'Nearby sugar mills','sugar-map':'Sugar mill map','sugar-mills':'Sugar mill directory','sugar-wholesale':'Wholesale sugar prices','sugar-tenders':'Sugar tender reports',commodities:'Commodity markets'} as Record<string,string>)[route]??labels.records;
  const link=(key:string,label:string,Icon:typeof Home)=><a key={key} href={href(key)} aria-current={route===key?'page':undefined}><Icon size={19} strokeWidth={1.8}/><span>{label}</span></a>;
  const moduleLink=(id:number)=>{const m=registry.modules.find(m=>m.id===id)!;return link(m.key,name(m),icons[id-1]);};
 
@@ -125,7 +126,7 @@ export default function ConnectedJsonApp(){
     {route==='mandi-pune'&&<PublishedMandi/>}
     {route==='mandi-india'&&<><PublishedMandi national/>{identity?.role==='admin'&&<details className="surface-card kg-provider-details"><summary>Direct AGMARKNET API filters (requires configured government API)</summary><Mandi/></details>}</>}
     {['commodities','commodity-mcx','commodity-ncdex','commodity-global'].includes(route)&&<CommodityReports key={route} initialExchange={route==='commodity-ncdex'?'ncdex':route==='commodity-global'?'cbot':'mcx'}/>}
-    {['sugar','sugar-wholesale','sugar-tenders'].includes(route)&&<><nav className="kg-source-tabs" aria-label="Sugar markets"><a aria-current={route==='sugar'?'page':undefined} href={href('sugar')}>Sugar360 overview</a><a aria-current={route==='sugar-wholesale'?'page':undefined} href={href('sugar-wholesale')}>Wholesale prices</a><a aria-current={route==='sugar-tenders'?'page':undefined} href={href('sugar-tenders')}>Tender reports</a></nav>{route==='sugar-tenders'?<SugarTenderReports key={route}/>:route==='sugar'?<Sugar360/>:<MarketReports key={route} initialPartition='sugar-wholesale' staff={identity?.role==='admin'}/>}</>}
+    {['sugar','sugar-wholesale','sugar-tenders','sugar-nearby','sugar-map','sugar-mills'].includes(route)&&<><nav className="kg-source-tabs" aria-label="Sugar markets"><a aria-current={route==='sugar'?'page':undefined} href={href('sugar')}>Sugar360 overview</a><a aria-current={['sugar-nearby','sugar-map','sugar-mills'].includes(route)?'page':undefined} href={href('sugar-nearby')}>Nearby mills</a><a aria-current={route==='sugar-wholesale'?'page':undefined} href={href('sugar-wholesale')}>Wholesale prices</a><a aria-current={route==='sugar-tenders'?'page':undefined} href={href('sugar-tenders')}>Tender reports</a></nav>{route==='sugar-tenders'?<SugarTenderReports key={route}/>:route==='sugar'?<Sugar360/>:['sugar-nearby','sugar-map','sugar-mills'].includes(route)?<NearbySugarMills key={route}/>:<MarketReports key={route} initialPartition='sugar-wholesale' staff={identity?.role==='admin'}/>}</>}
     {route==='operations'&&(identity?.role==='admin'?<Operations/>:<section className="surface-card kg-service-empty"><h1>Administration</h1><p>Administrator access is required.</p><a className="btn btn-primary" href={loginHref()}>Sign in</a></section>)}
     {route==='admin-centre'&&<AdminCentre/>}
     {route==='admin'&&(identity?.role==='admin'?<Controls/>:<section className="surface-card kg-service-empty"><h1>Administration</h1><p>Administrator access is required.</p><a className="btn btn-primary" href={loginHref()}>Sign in</a></section>)}

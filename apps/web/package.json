@@ -14,10 +14,12 @@
   "dependencies": {
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
-    "lucide-react": "^0.468.0"
+    "lucide-react": "^0.468.0",
+    "leaflet": "1.9.4"
   },
   "devDependencies": {
     "@types/react": "^19.1.0",
+    "@types/leaflet": "^1.9.16",
     "@types/react-dom": "^19.1.0",
     "@vitejs/plugin-react": "^4.7.0",
     "typescript": "~5.9.3",
