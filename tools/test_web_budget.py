@@ -1,4 +1,4 @@
-import tempfile
+import tempfile, random
 from pathlib import Path
 import unittest
 from check_web_budget import check
@@ -18,5 +18,19 @@ class Budget(unittest.TestCase):
       (root/'style.css').write_text('body{}')
       # Highly compressible sample still under the transfer-size limit.
       self.assertEqual(check(root)['css_gzip_bytes']>0,True)
+
+  def test_independent_app_budget_is_separate_and_enforced(self):
+    with tempfile.TemporaryDirectory() as d:
+      root=Path(d); app=root/'sugar260'; app.mkdir()
+      (app/'index.html').write_text('<html>Independent</html>')
+      rng=random.Random(8)
+      for folder in (root,app):
+        (folder/'main.css').write_text('body{}')
+        for i in range(2):(folder/f'chunk{i}.js').write_bytes(rng.randbytes(150000))
+      info=check(root)
+      self.assertGreater(info['js_gzip_bytes']+info['sugar260']['js_gzip_bytes'],400*1024)
+      self.assertEqual(info['sugar260']['js_files'],2)
+      (app/'chunk2.js').write_bytes(rng.randbytes(150000))
+      with self.assertRaisesRegex(ValueError,'Sugar260: JS transfer budget exceeded'):check(root)
 
 if __name__=='__main__': unittest.main()
