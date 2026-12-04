@@ -22,6 +22,16 @@ jobs:
           node-version: '22'
       - name: Install dependencies (lockfile not yet published)
         run: npm install --no-audit --no-fund
+      - name: Build independent Sugar260 Next.js export
+        working-directory: sugar260
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+          test -f out/index.html
+          mkdir -p ../apps/web/public/sugar260
+          cp -a out/. ../apps/web/public/sugar260/
       - run: npm test
       - name: Build database-free staging app
         run: npm run build
@@ -188,6 +198,8 @@ jobs:
         run: php -l apps/api-php/src/Json/RecordGuid.php && php apps/api-php/tests/record_guid_test.php
       - name: Test isolated market import engine
         run: php -l apps/api-php/src/Json/MarketData.php && php -l apps/api-php/src/Json/MarketSync.php && python3 apps/api-php/tests/market_import_test.py -v && python3 apps/api-php/tests/market_sync_test.py -v && python3 apps/api-php/tests/native_market_test.py -v && python3 apps/api-php/tests/sugar360_import_test.py -v && python3 apps/api-php/tests/sugar360_locations_test.py -v && php -l apps/api-php/src/Json/Sugar360Admin.php && python3 apps/api-php/tests/sugar360_inbox_test.py -v && python3 apps/api-php/tests/market_fallback_test.py -v && python3 apps/api-php/tests/resource_import_test.py -v
+      - name: Test independent Sugar260 PHP JSON storage
+        run: php -l sugar260/php/index.php && php -l sugar260/php/import.php && php sugar260/php/test_store.php
       - name: Test exchange EOD import engine
         run: php -l apps/api-php/src/Json/CommodityData.php && python3 apps/api-php/tests/commodity_import_test.py -v
       - name: Synthetic local PHP latency baseline (not Cloudways RUM)
@@ -244,9 +256,19 @@ jobs:
       - name: Exercise M20-M25 platform contracts and cross-role isolation
         run: python3 apps/api-php/tests/platform_integration.py -v
 
+  sugar260-analytics:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r sugar260/ai/requirements.txt
+      - run: python -m unittest test_main.py
+        working-directory: sugar260/ai
   release:
     name: Verified DigiOps release
-    needs: [web, browser, php, production-mysql]
+    needs: [web, browser, php, production-mysql, sugar260-analytics]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4

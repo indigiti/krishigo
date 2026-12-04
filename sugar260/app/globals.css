@@ -1,0 +1,6 @@
+@import "tailwindcss";
+:root{--background:#f1f5f0;--foreground:#17382a;--card:#fff;--card-foreground:#17382a;--primary:#176044;--primary-foreground:#fff;--muted:#e8efe8;--muted-foreground:#51685b;--accent:#dbe9de;--border:#d6e1d7;--ring:#287953}
+@theme inline{--color-background:var(--background);--color-foreground:var(--foreground);--color-card:var(--card);--color-card-foreground:var(--card-foreground);--color-primary:var(--primary);--color-primary-foreground:var(--primary-foreground);--color-muted:var(--muted);--color-muted-foreground:var(--muted-foreground);--color-accent:var(--accent);--color-border:var(--border);--color-ring:var(--ring)}
+body{background:var(--background);color:var(--foreground);font-family:Arial,Helvetica,sans-serif}
+select{max-width:100%;min-height:2.5rem;border:1px solid var(--border);border-radius:.375rem;padding:.5rem;background:white;font-size:.875rem}
+button{cursor:pointer}button:disabled{cursor:not-allowed}th,td{padding:.75rem;text-align:left;border-bottom:1px solid var(--border);vertical-align:top}th{font-size:.75rem;color:var(--muted-foreground);text-transform:uppercase}a{color:var(--primary);text-decoration:underline}
