@@ -1,0 +1,37 @@
+'use strict';
+const $=id=>document.getElementById(id),names={'ex-mill':'Ex-mill','wholesale':'Wholesale','retail':'Retail','spot':'Spot','london':'London white','new-york':'New York raw'},keys=Object.keys(names),fmt=new Intl.NumberFormat('en-IN',{maximumFractionDigits:3});
+let data=null,active='ex-mill',page=0;
+const el=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e};
+const uniq=a=>[...new Set(a.filter(Boolean))].sort();
+function opt(id,values,label){const node=$(id),old=node.value;node.replaceChildren(new Option(label,''),...values.map(x=>new Option(x,x)));if(values.includes(old))node.value=old}
+function text(v){return typeof v==='string'&&v.length<=500}
+function valid(d){return !!d&&d.schema===1&&Array.isArray(d.records)&&d.records.length>0&&d.records.length<=25000&&(d.notes===undefined||Array.isArray(d.notes)&&d.notes.length<=100&&d.notes.every(text))&&(d.label===undefined||text(d.label))&&d.records.every(r=>r&&keys.includes(r.dataset)&&text(r.market)&&Number.isFinite(r.price)&&r.price>0&&text(r.unit)&&text(r.grade)&&(r.date===null||typeof r.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(r.date)&&Number.isFinite(Date.parse(r.date))&&new Date(r.date).toISOString().slice(0,10)===r.date)&&['season','state','mill_code','tax','lifting','payment','contract','change'].every(k=>r[k]==null||text(r[k]))&&(!['london','new-york'].includes(r.dataset)||typeof r.contract==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(r.contract))&&(r.volume==null||Number.isFinite(r.volume)&&r.volume>=0))}
+function metric(parent,label,value){const x=el('div');x.className='metric';x.append(el('span',label),el('strong',value));parent.append(x)}
+function draw(rows,futures){const chart=$('chart');chart.replaceChildren();let series=[];
+ if(futures)series=rows.filter(r=>r.contract).sort((a,b)=>a.contract.localeCompare(b.contract)).map(r=>[r.contract,r.price]);
+ else if($('market').value){const groups=new Map();for(const r of rows){if(!r.date)continue;groups.set(r.date,Math.min(groups.get(r.date)??Infinity,r.price))}series=[...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0]))}
+ if(series.length<2||new Set(rows.map(r=>[r.unit,r.grade,r.season||'',r.tax||''].join('|'))).size!==1){chart.append(el('p','Choose one comparable market, grade and season for historical charts. No series is invented.'));return}
+ const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 760 220');svg.setAttribute('class','chart');svg.setAttribute('role','img');svg.setAttribute('aria-label',futures?'Contract forward curve':'Historical minimum quoted price');
+ const lo=Math.min(...series.map(x=>x[1])),hi=Math.max(...series.map(x=>x[1])),xs=series.map(x=>Date.parse(x[0].length===7?x[0]+'-01':x[0])),span=xs.at(-1)-xs[0]||1;
+ const points=series.map((r,i)=>[66+(xs[i]-xs[0])/span*674,180-(r[1]-lo)/(hi-lo||1)*145]),poly=document.createElementNS(ns,'polyline');
+ poly.setAttribute('points',points.map(p=>p.join(',')).join(' '));poly.setAttribute('stroke','#176044');poly.setAttribute('stroke-width','3');poly.setAttribute('fill','none');svg.append(poly);
+ for(const [x,y,t] of [[5,36,fmt.format(hi)],[5,180,fmt.format(lo)],[66,205,series[0][0]],[625,205,series.at(-1)[0]]]){const a=document.createElementNS(ns,'text');a.setAttribute('x',x);a.setAttribute('y',y);a.setAttribute('font-size','12');a.setAttribute('fill','#53685c');a.textContent=t;svg.append(a)}chart.append(svg)
+}
+function render(reset=false){const all=data?.records||[],base=all.filter(r=>r.dataset===active),futures=['london','new-york'].includes(active);
+ $('status').textContent=data?all.length+' locally loaded observations · '+(data.label||'Private review'):'No dataset loaded. Select the private review JSON to display prices.';
+ $('metrics').replaceChildren();metric($('metrics'),'Observations',fmt.format(all.length));metric($('metrics'),'Datasets',uniq(all.map(r=>r.dataset)).length+'/6');metric($('metrics'),'Mill codes',uniq(all.map(r=>r.mill_code)).length);metric($('metrics'),'Latest domestic date',uniq(all.map(r=>r.date)).at(-1)||'—');
+ $('tabs').replaceChildren(...keys.map(k=>{const b=el('button',names[k]);b.type='button';b.setAttribute('aria-pressed',String(k===active));b.onclick=()=>{active=k;page=0;for(const id of ['market','day','grade','season','state'])$(id).value='';render(true)};return b}));
+ if(reset){opt('market',uniq(base.map(r=>r.market)),'All markets');opt('day',uniq(base.map(r=>r.date)).reverse(),'Latest report / all contracts');opt('grade',uniq(base.map(r=>r.grade)),'All grades');opt('season',uniq(base.map(r=>r.season)),'All seasons');opt('state',uniq(base.map(r=>r.state)),'All states')}
+ const filtered=base.filter(r=>['market','grade','season','state'].every(id=>!$(id).value||r[id]===$(id).value)),latest=uniq(filtered.map(r=>r.date)).at(-1),day=$('day').value||latest,rows=filtered.filter(r=>futures||r.date===day);
+ rows.sort((a,b)=>$('sort').value==='low'?a.price-b.price:$('sort').value==='high'?b.price-a.price:a.market.localeCompare(b.market));
+ $('detail').textContent=rows.length+' quotations · '+(futures?'Quotation date unverified':day||'No report')+' · '+base.length+' loaded historical records';
+ $('summary').replaceChildren();if(rows.length&&new Set(rows.map(r=>[r.unit,r.grade,r.season||'',r.tax||''].join('|'))).size===1){metric($('summary'),'Low · '+rows[0].unit,fmt.format(Math.min(...rows.map(r=>r.price))));metric($('summary'),'High · '+rows[0].unit,fmt.format(Math.max(...rows.map(r=>r.price))));metric($('summary'),'Spread',fmt.format(Math.max(...rows.map(r=>r.price))-Math.min(...rows.map(r=>r.price))))}
+ $('charttitle').textContent=futures?'Forward curve (snapshot)':'Historical series (daily minimum quote)';draw(futures?rows:filtered,futures);
+ $('head').replaceChildren();const hr=el('tr');['Market / mill','Date / contract','Grade / season','Quote (reported unit)','Tax / details'].forEach(t=>hr.append(el('th',t)));$('head').append(hr);$('rows').replaceChildren();
+ page=Math.max(0,Math.min(page,Math.ceil(rows.length/30)-1));for(const r of rows.slice(page*30,page*30+30)){const tr=el('tr');[r.market+(r.mill_code?' · '+r.mill_code:''),r.contract||r.date||'Unknown',r.grade+(r.season?' · '+r.season:''),fmt.format(r.price)+' '+r.unit,[r.tax,r.state,r.payment?'Payment '+r.payment:'',r.lifting?'Lifting '+r.lifting:'',r.volume!=null?'Volume '+r.volume:'',r.change!=null?'Change '+r.change+' (unit unverified)':''].filter(Boolean).join(' · ')].forEach(t=>tr.append(el('td',t)));$('rows').append(tr)}
+ $('page').textContent=rows.length?(page+1)+' / '+Math.ceil(rows.length/30):'0 / 0';$('prev').disabled=page===0;$('next').disabled=(page+1)*30>=rows.length;$('notes').replaceChildren(...(data?.notes||['No source file selected.']).map(x=>el('p',x)))
+}
+for(const id of ['market','day','grade','season','state','sort'])$(id).onchange=()=>{page=0;render()};
+$('prev').onclick=()=>{page--;render()};$('next').onclick=()=>{page++;render()};$('clear').onclick=()=>{data=null;page=0;$('upload').value='';render(true)};
+$('upload').onchange=async e=>{try{const f=e.target.files[0];if(!f)return;if(f.size>8*1024*1024)throw Error('File too large');const d=JSON.parse(await f.text());if(!valid(d))throw Error('Invalid Sugar260 review data');data=d;active='ex-mill';page=0;render(true)}catch{$('status').textContent='Load failed: file is not a valid Sugar260 review dataset.'}};
+render(true);
