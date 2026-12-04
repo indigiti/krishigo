@@ -230,6 +230,20 @@ def package(destination: Path, connected: bool = False) -> dict:
     if connected:
         rules = rules.replace('geolocation=()', 'geolocation=(self)')
     apache.write_text(rules, encoding='utf-8')
+    # Independent Sugar260 source/runtime stays separate from the connected API.
+    if connected and (public / 'sugar260/index.html').is_file():
+        independent = destination / 'private' / 'sugar260'
+        for relative in ('php/store.php','php/import.php','ai/main.py','ai/requirements.txt'):
+            source = ROOT / 'sugar260' / relative
+            if not source.is_file() or source.is_symlink():
+                raise ValueError('Missing or unsafe Sugar260 runtime: ' + relative)
+            target = independent / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, target)
+        (independent / 'data').mkdir(mode=0o700, exist_ok=True)
+        endpoint = public / 'sugar260/api'
+        endpoint.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / 'sugar260/php/index.php', endpoint / 'index.php')
     meta = json.loads((destination / 'RELEASE.json').read_text())
     meta.update({
         'version': 'm14-protected-pilot',

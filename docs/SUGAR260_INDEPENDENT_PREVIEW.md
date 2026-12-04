@@ -1,0 +1,2 @@
+# Sugar260 standalone Next.js test stage
+Source now lives at repository root sugar260/. The old plain HTML/CSS/JS implementation is removed. CI builds a Next.js static export and includes it in the existing DigiOps public folder under /krishigo/sugar260/. See sugar260/README.md for PHP JSON import and optional FastAPI runtime. Browser review JSON is local only; the protected deployment adds a read-only PHP endpoint, gated on explicit publication permission. No shared commercial records are in Git.
