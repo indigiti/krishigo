@@ -15,7 +15,7 @@ test('Sugar260 automatically reads its authorized server JSON without calling in
 test('Sugar260 private local file works during unavailable server and can be explicitly remembered or erased',async({page})=>{
  await page.route('**/sugar260/api/index.php',r=>r.fulfill({status:403,contentType:'application/json',body:JSON.stringify({error:'publication_not_configured'})}));
  await page.goto('/krishigo/sugar260/');
- await expect(page.getByRole('alert')).toContainText('Server publication is not configured');
+ await expect(page.getByTestId('sugar260-data-alert')).toContainText('Server publication is not configured');
  await page.getByLabel('Remember private file data on this browser',{exact:false}).check();
  await page.getByLabel('Load private review JSON').setInputFiles({name:'private.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))});
  await expect(page.getByRole('status')).toContainText('2 locally loaded observations');
@@ -28,6 +28,26 @@ test('Sugar260 private local file works during unavailable server and can be exp
  await page.getByRole('button',{name:'Clear loaded data'}).click();
  await expect(page.getByRole('status')).toContainText('No dataset loaded');
  await page.reload();
- await expect(page.getByRole('alert')).toContainText('Server publication is not configured');
+ await expect(page.getByTestId('sugar260-data-alert')).toContainText('Server publication is not configured');
  await expect(page.getByRole('status')).toContainText('No dataset loaded');
+});
+
+test('Sugar260 map compares city quotations and never pins unverified factory coordinates',async({page})=>{
+ const quotes={schema:1,records:[{...base,market:'Delhi',date:'2025-01-02',price:5000},{...base,market:'Kanpur',date:'2025-01-02',price:5100},{...base,market:'Delhi',date:'2025-01-02',grade:'S-30',price:4000},{...base,dataset:'ex-mill',market:'CI Mill',state:'Maharashtra',mill_code:'123',season:'2025-26',date:'2025-01-02',price:4900}]};
+ await page.route('**/sugar260/api/index.php',r=>r.fulfill({contentType:'application/json',body:JSON.stringify(quotes)}));
+ await page.route('https://tile.openstreetmap.org/**',r=>r.abort());
+ await page.goto('/krishigo/sugar260/');
+ await expect(page.getByRole('status')).toContainText('4 server-loaded observations');
+ await page.getByRole('button',{name:'Map intelligence',exact:true}).click();
+ await expect(page.getByRole('region',{name:'Sugar price map'})).toBeVisible();
+ await expect(page.getByRole('button',{name:/Delhi.*5,000/})).toBeVisible();
+ await expect(page.getByRole('button',{name:/Kanpur.*5,100/})).toBeVisible();
+ await page.getByLabel('Map grade').selectOption('S-30');
+ await expect(page.getByRole('button',{name:/Delhi.*4,000/})).toBeVisible();
+ await page.getByRole('button',{name:'Ex-mill map',exact:true}).click();
+ await expect(page.getByText('No mappable quotations in this selection.',{exact:false})).toBeVisible();
+ await expect(page.getByText('Maharashtra',{exact:true})).toBeVisible();
+ const registry=[{mill_code:'123',state:'Maharashtra',district:'Pune',latitude:18.5,longitude:74.1,verified_date:'2025-01-01',source_url:'https://example.org/ci'}];
+ await page.getByLabel('Load reviewed mill registry').setInputFiles({name:'ci.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(registry))});
+ await expect(page.getByRole('button',{name:/CI Mill.*4,900/})).toBeVisible();
 });
