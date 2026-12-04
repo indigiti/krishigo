@@ -29,6 +29,7 @@ const Community = lazy(() => import('./CommunityWorkspace'));
 const Mandi = lazy(() => import('./LiveMandiExplorer'));
 const Inputs = lazy(() => import('./ConnectedAgriInputs'));
 const Operations = lazy(() => import('./JsonOperations'));
+const Sugar360Admin = lazy(() => import('./Sugar360Admin'));
 const PublishedMandi = lazy(() => import('./PublishedMandi'));
 const MarketReports = lazy(() => import('./MarketImports'));
 const SugarTenderReports = lazy(() => import('./SugarTenderIntelligence'));
@@ -80,7 +81,7 @@ export default function ConnectedJsonApp(){
  },[]);
  const mod=registry.modules.find(m=>m.key===route);
  const domain=mod?domains[mod.id]:undefined;
- const title=mod?name(mod):({home:'Overview',account:'My account',farm:labels.farm,'personal-search':'Search my records',notifications:'Review updates',media:'Private documents','farm-activity':'Farm activity',admin:labels.admin,'admin-centre':'Administration','account-admin':'User management',operations:'Data imports','mandi-pune':'Pune APMC','mandi-india':'National mandi rates',sugar:'Sugar intelligence','sugar-nearby':'Nearby sugar mills','sugar-map':'Sugar mill map','sugar-mills':'Sugar mill directory','sugar-wholesale':'Wholesale sugar prices','sugar-tenders':'Sugar tender reports',commodities:'Commodity markets'} as Record<string,string>)[route]??labels.records;
+ const title=mod?name(mod):({home:'Overview',account:'My account',farm:labels.farm,'personal-search':'Search my records',notifications:'Review updates',media:'Private documents','farm-activity':'Farm activity',admin:labels.admin,'admin-centre':'Administration','account-admin':'User management',operations:'Data imports','sugar-admin':'Sugar360 imports','mandi-pune':'Pune APMC','mandi-india':'National mandi rates',sugar:'Sugar intelligence','sugar-nearby':'Nearby sugar mills','sugar-map':'Sugar mill map','sugar-mills':'Sugar mill directory','sugar-wholesale':'Wholesale sugar prices','sugar-tenders':'Sugar tender reports',commodities:'Commodity markets'} as Record<string,string>)[route]??labels.records;
  const link=(key:string,label:string,Icon:typeof Home)=><a key={key} href={href(key)} aria-current={route===key?'page':undefined}><Icon size={19} strokeWidth={1.8}/><span>{label}</span></a>;
  const moduleLink=(id:number)=>{const m=registry.modules.find(m=>m.id===id)!;return link(m.key,name(m),icons[id-1]);};
 
@@ -92,7 +93,7 @@ export default function ConnectedJsonApp(){
    {allNav&&<nav aria-label="Additional modules">{registry.modules.filter(m=>!primary.includes(m.id)).map(m=>moduleLink(m.id))}</nav>}
    <p className="kg-connected-nav-label">MARKET INTELLIGENCE</p><nav>{link('mandi-pune','Pune APMC',ChartNoAxesCombined)}{link('commodities','Commodity markets',ChartNoAxesCombined)}{link('sugar','Sugar intelligence',Globe)}</nav>
    <p className="kg-connected-nav-label">MY WORKSPACE</p><nav>{link('account','My account',UserRound)}{link('farm-activity','Farm activity',NotebookPen)}{link('personal-search','Search my records',Search)}{link('notifications','Review updates',Bell)}{link('media','Private documents',FileText)}</nav>
-   {identity?.role==='admin'&&<><p className="kg-connected-nav-label">OPERATIONS</p><nav>{link('operations','Data imports',ClipboardList)}{link('admin-centre','Administration',Settings)}{identity.role==='admin'&&<>{link('admin',labels.admin,ShieldCheck)}{link('account-admin','User management',Users)}</>}</nav></>}
+   {identity?.role==='admin'&&<><p className="kg-connected-nav-label">OPERATIONS</p><nav>{link('operations','Data imports',ClipboardList)}{link('sugar-admin','Sugar360 imports',ClipboardList)}{link('admin-centre','Administration',Settings)}{identity.role==='admin'&&<>{link('admin',labels.admin,ShieldCheck)}{link('account-admin','User management',Users)}</>}</nav></>}
    <a className="kg-side-promo" href={href('ai-farming-assistant')}><Sparkles size={23}/><small>FIELD INTELLIGENCE</small><strong>Every crop deserves better care.</strong><span>Explore farming knowledge <ArrowRight size={15}/></span></a>
    <a className="kg-profile-link" href={href('account')}><span className="header-avatar"><UserRound size={17}/></span><span><strong>{identity?.name??(preview?'Guest preview':'My account')}</strong><small>{identity?.role??'Sign in or register'}</small></span><ChevronRight size={16}/></a>
   </aside>
@@ -127,6 +128,7 @@ export default function ConnectedJsonApp(){
     {route==='mandi-india'&&<><PublishedMandi national/>{identity?.role==='admin'&&<details className="surface-card kg-provider-details"><summary>Direct AGMARKNET API filters (requires configured government API)</summary><Mandi/></details>}</>}
     {['commodities','commodity-mcx','commodity-ncdex','commodity-global'].includes(route)&&<CommodityReports key={route} initialExchange={route==='commodity-ncdex'?'ncdex':route==='commodity-global'?'cbot':'mcx'}/>}
     {['sugar','sugar-wholesale','sugar-tenders','sugar-nearby','sugar-map','sugar-mills'].includes(route)&&<><nav className="kg-source-tabs" aria-label="Sugar markets"><a aria-current={route==='sugar'?'page':undefined} href={href('sugar')}>Sugar360 overview</a><a aria-current={['sugar-nearby','sugar-map','sugar-mills'].includes(route)?'page':undefined} href={href('sugar-nearby')}>Nearby mills</a><a aria-current={route==='sugar-wholesale'?'page':undefined} href={href('sugar-wholesale')}>Wholesale prices</a><a aria-current={route==='sugar-tenders'?'page':undefined} href={href('sugar-tenders')}>Tender reports</a></nav>{route==='sugar-tenders'?<SugarTenderReports key={route}/>:route==='sugar'?<Sugar360/>:['sugar-nearby','sugar-map','sugar-mills'].includes(route)?<NearbySugarMills key={route}/>:<MarketReports key={route} initialPartition='sugar-wholesale' staff={identity?.role==='admin'}/>}</>}
+    {route==='sugar-admin'&&(identity?.role==='admin'?<Sugar360Admin/>:<section className="surface-card"><h1>Sugar360 administration</h1><p>Administrator access is required.</p><a href={loginHref()}>Sign in</a></section>)}
     {route==='operations'&&(identity?.role==='admin'?<Operations/>:<section className="surface-card kg-service-empty"><h1>Administration</h1><p>Administrator access is required.</p><a className="btn btn-primary" href={loginHref()}>Sign in</a></section>)}
     {route==='admin-centre'&&<AdminCentre/>}
     {route==='admin'&&(identity?.role==='admin'?<Controls/>:<section className="surface-card kg-service-empty"><h1>Administration</h1><p>Administrator access is required.</p><a className="btn btn-primary" href={loginHref()}>Sign in</a></section>)}

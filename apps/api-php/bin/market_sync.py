@@ -42,6 +42,13 @@ def tick(root, runner=core.run, now=None,national_only=False,visitor=False):
         except BlockingIOError:return {"status":"busy"}
         heartbeat=root/("national-heartbeat.json" if national_only else "sync-heartbeat.json")
         if not visitor:core.atomic(root/(("national" if national_only else "local")+"-cron-heartbeat.json"),{"schema":1,"heartbeat_at":core.stamp()})
+        # Admin imports are handled only by the existing private cron, never visitor-triggered.
+        if not national_only and not visitor:
+            try:
+                import sugar360_inbox
+                sugar360_inbox.tick(root)
+            except (ValueError,OSError,KeyError):
+                pass
         sources=configured(national_only)
         info={"schema":1,"heartbeat_at":core.stamp(),"status":"running","trigger":"visitor" if visitor else "cron","configured":[x[0] for x in sources],"results":{}}
         core.atomic(heartbeat,info)
