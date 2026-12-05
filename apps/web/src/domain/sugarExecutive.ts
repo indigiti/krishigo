@@ -17,7 +17,7 @@ export function historicalBaseline(rows:ExecutiveQuote[],market:string,basis:str
  if(!market||!basis||![7,30,90,180,365].includes(horizon))return null;
  const values=new Map<string,number>();const matching=rows.filter(r=>r.market===market&&quoteBasis(r)===basis);
  if(matching.some(r=>r.contract_month||r.dataset==='london'||r.dataset==='new-york'))return null;
- for(const r of matching){if(!Number.isFinite(r.price)||r.price<=0||values.has(r.report_date))return null;values.set(r.report_date,r.price);}
+ for(const r of matching){if(!/^\d{4}-\d{2}-\d{2}$/.test(r.report_date)||!Number.isFinite(Date.parse(r.report_date))||new Date(r.report_date).toISOString().slice(0,10)!==r.report_date||!Number.isFinite(r.price)||r.price<=0||values.has(r.report_date))return null;values.set(r.report_date,r.price);}
  const dates=[...values.keys()].sort();if(dates.length<2)return null;
  const last=dates[dates.length-1],forecast=values.get(last)!;
  let n=0,totalError=0,absPct=0;

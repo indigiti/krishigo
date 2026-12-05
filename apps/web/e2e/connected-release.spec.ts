@@ -323,6 +323,8 @@ test('Sugar360 executive workspaces work during API downtime and local review su
  const data={schema:1,records:[{dataset:'spot',market:'Delhi',grade:'M30',unit:'INR/q',price:5200,date:'2025-01-01'},{dataset:'spot',market:'Kanpur',grade:'M30',unit:'INR/q',price:5300,date:'2025-01-01'}]};
  await app.getByLabel('Sugar360 private review JSON').setInputFiles({name:'review.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))});
  await expect(app.getByText('Private browser review',{exact:true})).toBeVisible();
+ await app.getByLabel('Market dataset',{exact:true}).selectOption('retail');
+ await expect(app.getByText('0 observations in selected dataset',{exact:false})).toBeVisible();
  await page.reload();
  await expect(app.getByText('Private browser review',{exact:true})).toBeVisible();
  await app.getByRole('navigation',{name:'Sugar360 executive navigation'}).getByRole('button',{name:'Market intelligence'}).click();
