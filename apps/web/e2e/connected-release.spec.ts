@@ -306,3 +306,33 @@ test('tender intelligence selects latest report, filters mill and exports approv
  await page.getByLabel('Observation date').fill(older);
  await expect(page.getByRole('cell',{name:older,exact:false})).toBeVisible();
 });
+
+test('Sugar360 executive workspaces work during API downtime and local review survives reload',async({page})=>{
+ test.skip(process.env.KG_TEST_CONNECTED_RELEASE!=='1','Connected release only');
+ await page.route('**/api/v1/**',r=>r.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'provider_unavailable'})}));
+ await page.goto('/krishigo/sugar/');
+ const app=page.getByRole('region',{name:'Sugar360 Executive Intelligence'});
+ await expect(app.getByRole('heading',{name:'Executive command centre'})).toBeVisible();
+ await app.getByLabel('Executive lens').selectOption('CFO');
+ await expect(app.getByRole('heading',{name:'Financial intelligence'})).toBeVisible();
+ await app.getByRole('navigation',{name:'Sugar360 executive navigation'}).getByRole('button',{name:'Factory intelligence'}).click();
+ await expect(app.getByText('₹130 Cr',{exact:true})).toBeVisible();
+ await app.getByLabel('Inventory (MT)',{exact:true}).fill('10000');
+ await expect(app.getByText('₹52 Cr',{exact:true})).toBeVisible();
+ await app.getByRole('button',{name:'Data sources',exact:true}).click();
+ const data={schema:1,records:[{dataset:'spot',market:'Delhi',grade:'M30',unit:'INR/q',price:5200,date:'2025-01-01'},{dataset:'spot',market:'Kanpur',grade:'M30',unit:'INR/q',price:5300,date:'2025-01-01'}]};
+ await app.getByLabel('Sugar360 private review JSON').setInputFiles({name:'review.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))});
+ await expect(app.getByText('Private browser review',{exact:true})).toBeVisible();
+ await app.getByLabel('Market dataset',{exact:true}).selectOption('retail');
+ await expect(app.getByText('0 observations in selected dataset',{exact:false})).toBeVisible();
+ await page.reload();
+ await expect(app.getByText('Private browser review',{exact:true})).toBeVisible();
+ await app.getByRole('navigation',{name:'Sugar360 executive navigation'}).getByRole('button',{name:'Market intelligence'}).click();
+ await expect(app.getByRole('cell',{name:'Delhi',exact:true})).toBeVisible();
+ await app.getByRole('navigation',{name:'Sugar360 executive navigation'}).getByRole('button',{name:'Forecast lab'}).click();
+ await expect(app.getByRole('heading',{name:'Forecast corridor — scenario lab'})).toBeVisible();
+ await expect(app.getByText(/Insufficient diagnostic coverage/)).toBeVisible();
+ await app.getByLabel('Sugar360 language').selectOption('mr');
+ await expect(app.getByRole('navigation',{name:'Sugar360 executive navigation'})).toContainText('उद्योग नकाशा');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
+});
